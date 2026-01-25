@@ -219,20 +219,51 @@ const AppContent = () => {
           streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
         };
 
+        // Logic from markCategoryAsDone
+        const today = getLocalDateString();
+        const lastDate = currentProgress.lastWatchedDate ? getLocalDateString(new Date(currentProgress.lastWatchedDate)) : null;
+        const isDoneToday = lastDate === today;
+        
+        let newStreak = currentProgress.streakCount;
+        
+        if (!isDoneToday) {
+          if (lastDate) {
+            const yesterday = new Date(); 
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayStr = getLocalDateString(yesterday);
+            if (lastDate === yesterdayStr) newStreak++;
+            else newStreak = 1;
+          } else newStreak = 1;
+        }
+
+        // Check daily completion
+        const activeIds = prev.activeCategoryIds;
+        const allDone = activeIds.every(id => {
+          if (id === catId) return true; // Will be done after this update
+          const prog = prev.categoryProgress[id];
+          if (!prog || !prog.lastWatchedDate) return false;
+          return getLocalDateString(new Date(prog.lastWatchedDate)) === today;
+        });
+
+        const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today)
+          ? [...(prev.dailyCompletions || []), today]
+          : prev.dailyCompletions || [];
+
         return {
           ...prev,
           audioEntries: [...(prev.audioEntries || []), newEntry],
+          dailyCompletions: newDailyCompletions,
           categoryProgress: {
             ...prev.categoryProgress,
             [catId]: {
               ...currentProgress,
-              audioIds: [...(currentProgress.audioIds || []), newEntry.id]
+              audioIds: [...(currentProgress.audioIds || []), newEntry.id],
+              lastWatchedDate: new Date().toISOString(),
+              streakCount: newStreak
             }
           }
         };
       });
-      
-      markCategoryAsDone(catId);
     };
   };
 
@@ -242,15 +273,29 @@ const AppContent = () => {
       title, content, timestamp: new Date().toISOString()
     };
 
-    setUserData(prev => {
-      if (!prev) return null;
+          setUserData(prev => {
 
-      const currentProgress = prev.categoryProgress[catId] || { 
-        streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
-      };
+            if (!prev) return null;
 
-      // Logic from markCategoryAsDone
-      const today = getLocalDateString();
+            
+
+            console.log("Updating UserData. Prev:", prev);
+
+    
+
+            const currentProgress = prev.categoryProgress[catId] || { 
+
+              streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
+
+            };
+
+    
+
+            // Logic from markCategoryAsDone
+
+            const today = getLocalDateString();
+
+    
       const lastDate = currentProgress.lastWatchedDate ? getLocalDateString(new Date(currentProgress.lastWatchedDate)) : null;
       const isDoneToday = lastDate === today;
       
@@ -287,7 +332,7 @@ const AppContent = () => {
           [catId]: {
             ...currentProgress,
             writeIds: [...(currentProgress.writeIds || []), newEntry.id],
-            lastWatchedDate: today,
+            lastWatchedDate: new Date().toISOString(),
             streakCount: newStreak
           }
         }
