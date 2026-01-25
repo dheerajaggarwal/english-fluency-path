@@ -1,17 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Category, AudioEntry } from '../types';
+import ReactMarkdown from 'react-markdown';
 
 interface AudioRecorderProps {
   category: Category;
   entries: AudioEntry[];
   onSave: (audioBlob: Blob, duration: number) => void;
   onDelete: (id: string) => void;
+  onGetFeedback: (id: string, audioUrl: string) => Promise<void>;
   onBack: () => void;
 }
 
-export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries, onSave, onDelete, onBack }) => {
+export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries, onSave, onDelete, onGetFeedback, onBack }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
+  const [loadingFeedbackId, setLoadingFeedbackId] = useState<string | null>(null);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -122,19 +125,50 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
           <p className="text-slate-400 text-sm italic">No recordings yet.</p>
         )}
         {entries.map((entry) => (
-          <div key={entry.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-slate-500 mb-1">{formatDate(entry.timestamp)}</p>
-              <audio controls src={entry.url} className="h-8 w-64" />
+          <div key={entry.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 mb-1">{formatDate(entry.timestamp)}</p>
+                <audio controls src={entry.url} className="h-8 w-64" />
+              </div>
+              <div className="flex gap-2">
+                <button 
+                  onClick={async () => {
+                    setLoadingFeedbackId(entry.id);
+                    await onGetFeedback(entry.id, entry.url);
+                    setLoadingFeedbackId(null);
+                  }}
+                  disabled={loadingFeedbackId === entry.id || !!entry.feedback}
+                  className={`text-xs px-3 py-1 rounded-lg font-bold transition-all ${
+                    entry.feedback 
+                      ? 'bg-green-100 text-green-700 cursor-default'
+                      : loadingFeedbackId === entry.id
+                        ? 'bg-slate-100 text-slate-400 animate-pulse'
+                        : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'
+                  }`}
+                >
+                  {entry.feedback ? '✓ Analyzed' : loadingFeedbackId === entry.id ? 'Analyzing...' : 'Get Feedback'}
+                </button>
+                <button 
+                  onClick={() => onDelete(entry.id)}
+                  className="text-slate-300 hover:text-red-500 p-2 transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </div>
             </div>
-            <button 
-              onClick={() => onDelete(entry.id)}
-              className="text-slate-300 hover:text-red-500 p-2 transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
-              </svg>
-            </button>
+            {entry.feedback && (
+              <div className="bg-indigo-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed border border-indigo-100">
+                <h4 className="font-bold text-indigo-800 mb-2 flex items-center gap-2">
+                  <span className="text-lg">🤖</span> AI Feedback
+                </h4>
+                <div className="prose prose-sm prose-indigo max-w-none">
+                  <ReactMarkdown>{entry.feedback}</ReactMarkdown>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -10,6 +10,7 @@ import { PlayerView } from './components/PlayerView';
 import { AdminPanel } from './components/AdminPanel';
 import { AudioRecorder } from './components/AudioRecorder';
 import { WritingForm } from './components/WritingForm';
+import { getMotivation, getAudioFeedback, getWritingFeedback } from './services/geminiService';
 
 const API_BASE = '/api';
 
@@ -196,6 +197,30 @@ function App() {
     }));
   };
 
+  const handleGetAudioFeedback = async (id: string, audioUrl: string) => {
+    const feedback = await getAudioFeedback(audioUrl);
+    if (feedback) {
+      setState(prev => ({
+        ...prev,
+        audioEntries: prev.audioEntries.map(e => e.id === id ? { ...e, feedback } : e)
+      }));
+    } else {
+      alert("Failed to generate AI feedback. Please try again.");
+    }
+  };
+
+  const handleGetWritingFeedback = async (id: string, title: string, content: string) => {
+    const feedback = await getWritingFeedback(title, content);
+    if (feedback) {
+      setState(prev => ({
+        ...prev,
+        writeEntries: prev.writeEntries.map(e => e.id === id ? { ...e, feedback } : e)
+      }));
+    } else {
+      alert("Failed to generate AI feedback. Please try again.");
+    }
+  };
+
   const handleSaveWriting = (title: string, content: string) => {
     if (!selectedCategory) return;
     const newEntry = {
@@ -341,6 +366,7 @@ function App() {
               entries={(state.audioEntries || []).filter(e => selectedCategory.audioIds?.includes(e.id))} 
               onSave={handleSaveAudio} 
               onDelete={handleDeleteAudio}
+              onGetFeedback={handleGetAudioFeedback}
               onBack={() => { setActiveView('home'); setSelectedCategoryId(null); }} 
             />
           )}
@@ -349,6 +375,7 @@ function App() {
               category={selectedCategory} 
               entries={(state.writeEntries || []).filter(e => selectedCategory.writeIds?.includes(e.id))} 
               onSave={handleSaveWriting} 
+              onGetFeedback={handleGetWritingFeedback}
               onBack={() => { setActiveView('home'); setSelectedCategoryId(null); }} 
             />
           )}

@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
 import { Category, WriteEntry } from '../types';
+import ReactMarkdown from 'react-markdown';
 
 interface WritingFormProps {
   category: Category;
   entries: WriteEntry[];
   onSave: (title: string, content: string) => void;
+  onGetFeedback: (id: string, title: string, content: string) => Promise<void>;
   onBack: () => void;
 }
 
-export const WritingForm: React.FC<WritingFormProps> = ({ category, entries, onSave, onBack }) => {
+export const WritingForm: React.FC<WritingFormProps> = ({ category, entries, onSave, onGetFeedback, onBack }) => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [loadingFeedbackId, setLoadingFeedbackId] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,9 +85,38 @@ export const WritingForm: React.FC<WritingFormProps> = ({ category, entries, onS
           <div key={entry.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
             <div className="flex justify-between items-start mb-2">
               <h4 className="font-bold text-slate-800">{entry.title}</h4>
-              <span className="text-xs text-slate-400 font-medium">{formatDate(entry.timestamp)}</span>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-400 font-medium">{formatDate(entry.timestamp)}</span>
+                <button 
+                  onClick={async () => {
+                    setLoadingFeedbackId(entry.id);
+                    await onGetFeedback(entry.id, entry.title, entry.content);
+                    setLoadingFeedbackId(null);
+                  }}
+                  disabled={loadingFeedbackId === entry.id || !!entry.feedback}
+                  className={`text-xs px-3 py-1 rounded-lg font-bold transition-all ${
+                    entry.feedback 
+                      ? 'bg-green-100 text-green-700 cursor-default'
+                      : loadingFeedbackId === entry.id
+                        ? 'bg-slate-100 text-slate-400 animate-pulse'
+                        : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'
+                  }`}
+                >
+                  {entry.feedback ? '✓ Analyzed' : loadingFeedbackId === entry.id ? 'Analyzing...' : 'Get Feedback'}
+                </button>
+              </div>
             </div>
             <p className="text-slate-600 text-sm leading-relaxed whitespace-pre-wrap">{entry.content}</p>
+            {entry.feedback && (
+              <div className="mt-4 bg-indigo-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed border border-indigo-100">
+                <h4 className="font-bold text-indigo-800 mb-2 flex items-center gap-2">
+                  <span className="text-lg">🤖</span> AI Feedback
+                </h4>
+                <div className="prose prose-sm prose-indigo max-w-none">
+                  <ReactMarkdown>{entry.feedback}</ReactMarkdown>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

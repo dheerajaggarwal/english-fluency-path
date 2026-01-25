@@ -13,6 +13,7 @@ export interface AudioEntry {
   id: string;
   timestamp: string;
   url: string; // Base64 or Blob URL
+  feedback?: string;
 }
 
 export interface WriteEntry {
@@ -20,6 +21,7 @@ export interface WriteEntry {
   title: string;
   content: string;
   timestamp: string;
+  feedback?: string;
 }
 
 export interface Category {
