@@ -219,51 +219,20 @@ const AppContent = () => {
           streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
         };
 
-        // Logic from markCategoryAsDone
-        const today = getLocalDateString();
-        const lastDate = currentProgress.lastWatchedDate ? getLocalDateString(new Date(currentProgress.lastWatchedDate)) : null;
-        const isDoneToday = lastDate === today;
-        
-        let newStreak = currentProgress.streakCount;
-        
-        if (!isDoneToday) {
-          if (lastDate) {
-            const yesterday = new Date(); 
-            yesterday.setDate(yesterday.getDate() - 1);
-            const yesterdayStr = getLocalDateString(yesterday);
-            if (lastDate === yesterdayStr) newStreak++;
-            else newStreak = 1;
-          } else newStreak = 1;
-        }
-
-        // Check daily completion
-        const activeIds = prev.activeCategoryIds;
-        const allDone = activeIds.every(id => {
-          if (id === catId) return true; // Will be done after this update
-          const prog = prev.categoryProgress[id];
-          if (!prog || !prog.lastWatchedDate) return false;
-          return getLocalDateString(new Date(prog.lastWatchedDate)) === today;
-        });
-
-        const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today)
-          ? [...(prev.dailyCompletions || []), today]
-          : prev.dailyCompletions || [];
-
         return {
           ...prev,
-          audioEntries: [...prev.audioEntries, newEntry],
-          dailyCompletions: newDailyCompletions,
+          audioEntries: [...(prev.audioEntries || []), newEntry],
           categoryProgress: {
             ...prev.categoryProgress,
             [catId]: {
               ...currentProgress,
-              audioIds: [...(currentProgress.audioIds || []), newEntry.id],
-              lastWatchedDate: new Date().toISOString(),
-              streakCount: newStreak
+              audioIds: [...(currentProgress.audioIds || []), newEntry.id]
             }
           }
         };
       });
+      
+      markCategoryAsDone(catId);
     };
   };
 
@@ -311,14 +280,14 @@ const AppContent = () => {
 
       return {
         ...prev,
-        writeEntries: [...prev.writeEntries, newEntry],
+        writeEntries: [...(prev.writeEntries || []), newEntry],
         dailyCompletions: newDailyCompletions,
         categoryProgress: {
           ...prev.categoryProgress,
           [catId]: {
             ...currentProgress,
             writeIds: [...(currentProgress.writeIds || []), newEntry.id],
-            lastWatchedDate: new Date().toISOString(),
+            lastWatchedDate: today,
             streakCount: newStreak
           }
         }
