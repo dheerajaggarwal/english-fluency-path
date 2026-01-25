@@ -13,6 +13,7 @@ import { WritingForm } from './components/WritingForm';
 import { Auth } from './components/Auth';
 import { StreakStrip } from './components/StreakStrip';
 import { getAudioFeedback, getWritingFeedback } from './services/geminiService';
+import { getLocalDateString } from './constants';
 
 const API_BASE = '/api';
 
@@ -140,19 +141,26 @@ const AppContent = () => {
 
   const markCategoryAsDone = (catId: string, videoId?: string) => {
     if (!userData) return;
-    const today = new Date().toISOString();
+    
+    const today = getLocalDateString();
+    console.log("Marking category done. Today:", today);
+    
     const currentProgress = userData.categoryProgress[catId] || { 
       streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
     };
 
-    const isDoneToday = currentProgress.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+    const lastDate = currentProgress.lastWatchedDate ? getLocalDateString(new Date(currentProgress.lastWatchedDate)) : null;
+    const isDoneToday = lastDate === today;
+    
     let newStreak = currentProgress.streakCount;
     
     if (!isDoneToday) {
-      if (currentProgress.lastWatchedDate) {
-        const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-        const last = new Date(currentProgress.lastWatchedDate);
-        if (last.toDateString() === yesterday.toDateString()) newStreak++;
+      if (lastDate) {
+        const yesterday = new Date(); 
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = getLocalDateString(yesterday);
+        
+        if (lastDate === yesterdayStr) newStreak++;
         else newStreak = 1;
       } else newStreak = 1;
     }
@@ -166,12 +174,18 @@ const AppContent = () => {
     const allDone = activeIds.every(id => {
       if (id === catId) return true; // Just marked done
       const prog = userData.categoryProgress[id];
-      return prog?.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+      if (!prog || !prog.lastWatchedDate) return false;
+      return getLocalDateString(new Date(prog.lastWatchedDate)) === today;
     });
 
-    const newDailyCompletions = allDone && !userData.dailyCompletions?.includes(today.split('T')[0])
-      ? [...(userData.dailyCompletions || []), today.split('T')[0]]
+    console.log("All active categories done?", allDone);
+    console.log("Active Categories:", activeIds);
+
+    const newDailyCompletions = allDone && !userData.dailyCompletions?.includes(today)
+      ? [...(userData.dailyCompletions || []), today]
       : userData.dailyCompletions || [];
+    
+    console.log("New Daily Completions:", newDailyCompletions);
 
     setUserData(prev => prev ? ({
       ...prev,
@@ -180,7 +194,7 @@ const AppContent = () => {
         ...prev.categoryProgress,
         [catId]: {
           ...currentProgress,
-          lastWatchedDate: today,
+          lastWatchedDate: new Date().toISOString(), // Keep ISO for storage
           streakCount: newStreak,
           completedVideoIds: newCompletedVideos
         }
@@ -206,15 +220,18 @@ const AppContent = () => {
         };
 
         // Logic from markCategoryAsDone
-        const today = new Date().toISOString();
-        const isDoneToday = currentProgress.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+        const today = getLocalDateString();
+        const lastDate = currentProgress.lastWatchedDate ? getLocalDateString(new Date(currentProgress.lastWatchedDate)) : null;
+        const isDoneToday = lastDate === today;
+        
         let newStreak = currentProgress.streakCount;
         
         if (!isDoneToday) {
-          if (currentProgress.lastWatchedDate) {
-            const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-            const last = new Date(currentProgress.lastWatchedDate);
-            if (last.toDateString() === yesterday.toDateString()) newStreak++;
+          if (lastDate) {
+            const yesterday = new Date(); 
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayStr = getLocalDateString(yesterday);
+            if (lastDate === yesterdayStr) newStreak++;
             else newStreak = 1;
           } else newStreak = 1;
         }
@@ -224,11 +241,12 @@ const AppContent = () => {
         const allDone = activeIds.every(id => {
           if (id === catId) return true; // Will be done after this update
           const prog = prev.categoryProgress[id];
-          return prog?.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+          if (!prog || !prog.lastWatchedDate) return false;
+          return getLocalDateString(new Date(prog.lastWatchedDate)) === today;
         });
 
-        const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today.split('T')[0])
-          ? [...(prev.dailyCompletions || []), today.split('T')[0]]
+        const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today)
+          ? [...(prev.dailyCompletions || []), today]
           : prev.dailyCompletions || [];
 
         return {
@@ -240,7 +258,7 @@ const AppContent = () => {
             [catId]: {
               ...currentProgress,
               audioIds: [...(currentProgress.audioIds || []), newEntry.id],
-              lastWatchedDate: today,
+              lastWatchedDate: new Date().toISOString(),
               streakCount: newStreak
             }
           }
@@ -263,15 +281,18 @@ const AppContent = () => {
       };
 
       // Logic from markCategoryAsDone
-      const today = new Date().toISOString();
-      const isDoneToday = currentProgress.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+      const today = getLocalDateString();
+      const lastDate = currentProgress.lastWatchedDate ? getLocalDateString(new Date(currentProgress.lastWatchedDate)) : null;
+      const isDoneToday = lastDate === today;
+      
       let newStreak = currentProgress.streakCount;
       
       if (!isDoneToday) {
-        if (currentProgress.lastWatchedDate) {
-          const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-          const last = new Date(currentProgress.lastWatchedDate);
-          if (last.toDateString() === yesterday.toDateString()) newStreak++;
+        if (lastDate) {
+          const yesterday = new Date(); 
+          yesterday.setDate(yesterday.getDate() - 1);
+          const yesterdayStr = getLocalDateString(yesterday);
+          if (lastDate === yesterdayStr) newStreak++;
           else newStreak = 1;
         } else newStreak = 1;
       }
@@ -280,11 +301,12 @@ const AppContent = () => {
       const allDone = activeIds.every(id => {
         if (id === catId) return true;
         const prog = prev.categoryProgress[id];
-        return prog?.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+        if (!prog || !prog.lastWatchedDate) return false;
+        return getLocalDateString(new Date(prog.lastWatchedDate)) === today;
       });
 
-      const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today.split('T')[0])
-        ? [...(prev.dailyCompletions || []), today.split('T')[0]]
+      const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today)
+        ? [...(prev.dailyCompletions || []), today]
         : prev.dailyCompletions || [];
 
       return {
@@ -296,7 +318,7 @@ const AppContent = () => {
           [catId]: {
             ...currentProgress,
             writeIds: [...(currentProgress.writeIds || []), newEntry.id],
-            lastWatchedDate: today,
+            lastWatchedDate: new Date().toISOString(),
             streakCount: newStreak
           }
         }
