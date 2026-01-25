@@ -1,5 +1,5 @@
 {
-  "name": "tubegoal",
+  "name": "english-fluency-tracker",
   "version": "1.0.0",
   "description": "YouTube category organizer with local backend persistence",
   "main": "server.js",
@@ -15,7 +15,9 @@
     "express": "^4.21.1",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
-    "react-markdown": "^10.1.0"
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.13.0",
+    "remark-gfm": "^4.0.1"
   },
   "engines": {
     "node": ">=18.0.0"

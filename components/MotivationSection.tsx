@@ -14,13 +14,28 @@ export const MotivationSection: React.FC<MotivationSectionProps> = ({ completedC
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (totalCount === 0) return; // Don't fetch on initial load
+
+    const cacheKey = `motivation-${completedCount}-${totalCount}-${streak}`;
+    const cached = localStorage.getItem(cacheKey);
+
+    if (cached) {
+      setMotivation(JSON.parse(cached));
+      setLoading(false);
+      return;
+    }
+
     const fetchMotivation = async () => {
       setLoading(true);
       const msg = await getMotivation(completedCount, totalCount, streak);
       setMotivation(msg);
+      localStorage.setItem(cacheKey, JSON.stringify(msg));
       setLoading(false);
     };
-    fetchMotivation();
+    
+    // Simple debounce to prevent rapid firing during initial state hydration
+    const timeoutId = setTimeout(fetchMotivation, 1000);
+    return () => clearTimeout(timeoutId);
   }, [completedCount, totalCount, streak]);
 
   return (

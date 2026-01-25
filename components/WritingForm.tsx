@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Category, WriteEntry } from '../types';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface WritingFormProps {
   category: Category;
@@ -14,6 +15,7 @@ export const WritingForm: React.FC<WritingFormProps> = ({ category, entries, onS
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [loadingFeedbackId, setLoadingFeedbackId] = useState<string | null>(null);
+  const [expandedFeedbackId, setExpandedFeedbackId] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,13 +110,28 @@ export const WritingForm: React.FC<WritingFormProps> = ({ category, entries, onS
             </div>
             <p className="text-slate-600 text-sm leading-relaxed whitespace-pre-wrap">{entry.content}</p>
             {entry.feedback && (
-              <div className="mt-4 bg-indigo-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed border border-indigo-100">
-                <h4 className="font-bold text-indigo-800 mb-2 flex items-center gap-2">
-                  <span className="text-lg">🤖</span> AI Feedback
-                </h4>
-                <div className="prose prose-sm prose-indigo max-w-none">
-                  <ReactMarkdown>{entry.feedback}</ReactMarkdown>
-                </div>
+              <div className="mt-4 bg-indigo-50 rounded-lg border border-indigo-100 overflow-hidden">
+                <button 
+                  onClick={() => setExpandedFeedbackId(expandedFeedbackId === entry.id ? null : entry.id)}
+                  className="w-full p-4 flex items-center justify-between text-left hover:bg-indigo-100/50 transition-colors"
+                >
+                  <h4 className="font-bold text-indigo-800 text-sm flex items-center gap-2">
+                    <span className="text-lg">🤖</span> AI Feedback
+                  </h4>
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    className={`h-5 w-5 text-indigo-400 transition-transform ${expandedFeedbackId === entry.id ? 'rotate-180' : ''}`} 
+                    viewBox="0 0 20 20" 
+                    fill="currentColor"
+                  >
+                    <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
+                {expandedFeedbackId === entry.id && (
+                  <div className="px-4 pb-4 pt-0 prose prose-sm prose-indigo max-w-none text-slate-700 leading-relaxed border-t border-indigo-100/50">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.feedback}</ReactMarkdown>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Category, Video, AppState, CategoryType } from './types';
-import { INITIAL_STATE } from './constants';
+import { BrowserRouter, Routes, Route, useNavigate, useParams, Navigate } from 'react-router-dom';
+import { View, Category, Video, CategoryType, UserData, ContentState } from './types';
 import { Layout } from './components/Layout';
 import { CategoryGrid } from './components/CategoryGrid';
 import { MotivationSection } from './components/MotivationSection';
@@ -10,392 +10,530 @@ import { PlayerView } from './components/PlayerView';
 import { AdminPanel } from './components/AdminPanel';
 import { AudioRecorder } from './components/AudioRecorder';
 import { WritingForm } from './components/WritingForm';
-import { getMotivation, getAudioFeedback, getWritingFeedback } from './services/geminiService';
+import { Auth } from './components/Auth';
+import { StreakStrip } from './components/StreakStrip';
+import { getAudioFeedback, getWritingFeedback } from './services/geminiService';
 
 const API_BASE = '/api';
 
-function App() {
-  const [state, setState] = useState<AppState>(INITIAL_STATE);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const AppContent = () => {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<{ id: string; username: string; role: string } | null>(() => {
+    const storedUser = localStorage.getItem('fluency_user');
+    return storedUser ? JSON.parse(storedUser) : null;
+  });
+  
+  // Split State
+  const [content, setContent] = useState<ContentState>({ categories: [], videos: [] });
+  const [userData, setUserData] = useState<UserData | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [activeView, setActiveView] = useState<View>('home');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
   const isInitialMount = useRef(true);
 
-  const selectedCategory = state.categories.find(c => c.id === selectedCategoryId) || null;
+  // --- Data Fetching ---
 
-  const fetchData = async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = async (userId: string) => {
+    setInitialLoading(true);
     try {
-      console.log(`Attempting to fetch state from ${API_BASE}/state ...`);
-      const response = await fetch(`${API_BASE}/state`);
-      if (response.ok) {
-        const data = await response.json();
-        setState(data);
-        console.log("Successfully connected to secure backend.");
-      } else {
-        setError(`Backend returned status: ${response.status}`);
-      }
+      await Promise.all([
+        fetchContent(),
+        fetchUserData(userId)
+      ]);
     } catch (err) {
-      console.error("Connectivity error:", err);
-      setError("Failed to connect. This is likely due to the self-signed certificate.");
+      console.error("Initial load failed", err);
     } finally {
-      setLoading(false);
+      setInitialLoading(false);
     }
   };
 
+  const fetchContent = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/content`);
+      if (res.ok) setContent(await res.json());
+    } catch (err) { console.error("Fetch content failed", err); }
+  };
+
+  const fetchUserData = async (userId: string) => {
+    // ... logic ... (keep simplified here as it's part of loadData now)
+    try {
+      const res = await fetch(`${API_BASE}/user/${userId}`);
+      if (res.ok) setUserData(await res.json());
+    } catch (err) { console.error("Connectivity error", err); } 
+  };
+
+  // Restore session on mount
   useEffect(() => {
-    fetchData();
+    const storedUser = localStorage.getItem('fluency_user');
+    if (storedUser) {
+      const parsedUser = JSON.parse(storedUser);
+      setUser(parsedUser);
+      loadData(parsedUser.id);
+    } else {
+      setInitialLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    if (loading || error) return;
+  const handleLogin = (id: string, username: string, role: string) => {
+    const userObj = { id, username, role };
+    setUser(userObj);
+    localStorage.setItem('fluency_user', JSON.stringify(userObj));
+    loadData(id);
+    navigate('/');
+  };
 
-    const saveData = async () => {
+  const handleLogout = () => {
+    localStorage.removeItem('fluency_user');
+    setUser(null);
+    setUserData(null);
+    navigate('/login');
+  };
+
+  // --- Data Saving ---
+
+  useEffect(() => {
+    if (isInitialMount.current) { isInitialMount.current = false; return; }
+    if (!user || !userData || loading) return;
+
+    const saveUserData = async () => {
       setSyncing(true);
       try {
-        const response = await fetch(`${API_BASE}/state`, {
+        await fetch(`${API_BASE}/user/${user.id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state),
+          body: JSON.stringify(userData),
         });
-        if (!response.ok) throw new Error(`Status ${response.status}`);
-      } catch (err) {
-        console.error("Save failed:", err);
-      } finally {
-        setTimeout(() => setSyncing(false), 500); 
-      }
+      } catch (err) { console.error("Save failed:", err); }
+      finally { setTimeout(() => setSyncing(false), 500); }
     };
 
-    const timeoutId = setTimeout(saveData, 1000);
+    const timeoutId = setTimeout(saveUserData, 1000);
     return () => clearTimeout(timeoutId);
-  }, [state, loading, error]);
+  }, [userData, user]);
 
-  const handleSelectCategory = (cat: Category) => {
-    setSelectedCategoryId(cat.id);
-    setActiveView('category');
+  // Admin Only: Save Content
+  const saveContent = async (newContent: ContentState) => {
+    if (user?.role !== 'admin') return;
+    try {
+      await fetch(`${API_BASE}/content`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, content: newContent }),
+      });
+      setContent(newContent);
+    } catch (err) { alert("Failed to save global content"); }
   };
 
-  const handleSelectVideo = (vid: Video) => {
-    setSelectedVideo(vid);
-    setActiveView('player');
+  // --- Handlers (State Updaters) ---
+
+  const handleToggleGoal = (catId: string) => {
+    if (!userData) return;
+    const isActive = userData.activeCategoryIds.includes(catId);
+    setUserData(prev => prev ? ({
+      ...prev,
+      activeCategoryIds: isActive 
+        ? prev.activeCategoryIds.filter(id => id !== catId)
+        : [...prev.activeCategoryIds, catId]
+    }) : null);
   };
 
-  const extractYoutubeId = (url: string) => {
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-    const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
-  };
-
-  const handleCompleteCategory = () => {
-    if (!selectedCategory) return;
+  const markCategoryAsDone = (catId: string, videoId?: string) => {
+    if (!userData) return;
     const today = new Date().toISOString();
-    const isAlreadyDone = (cat: Category) => {
-      if (!cat.lastWatchedDate) return false;
-      return cat.lastWatchedDate.split('T')[0] === today.split('T')[0];
+    const currentProgress = userData.categoryProgress[catId] || { 
+      streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
     };
 
-    setState(prev => {
-      const updatedCategories = prev.categories.map(c => {
-        if (c.id === selectedCategory.id) {
-          if (isAlreadyDone(c)) return c;
-          let newStreak = c.streakCount;
-          if (c.lastWatchedDate) {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            const yesterdayStr = yesterday.toISOString().split('T')[0];
-            const lastWatchedStr = c.lastWatchedDate.split('T')[0];
-            if (lastWatchedStr === yesterdayStr) newStreak += 1;
-            else if (lastWatchedStr !== today.split('T')[0]) newStreak = 1;
-          } else {
-            newStreak = 1;
-          }
-          return { 
-            ...c, 
-            lastWatchedDate: today, 
-            streakCount: newStreak,
-            completedVideoIds: selectedVideo ? [...(c.completedVideoIds || []), selectedVideo.id] : (c.completedVideoIds || [])
-          };
-        }
-        return c;
-      });
-      return { ...prev, categories: updatedCategories };
+    const isDoneToday = currentProgress.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+    let newStreak = currentProgress.streakCount;
+    
+    if (!isDoneToday) {
+      if (currentProgress.lastWatchedDate) {
+        const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+        const last = new Date(currentProgress.lastWatchedDate);
+        if (last.toDateString() === yesterday.toDateString()) newStreak++;
+        else newStreak = 1;
+      } else newStreak = 1;
+    }
+
+    const newCompletedVideos = videoId 
+      ? [...(currentProgress.completedVideoIds || []), videoId]
+      : currentProgress.completedVideoIds;
+
+    // Check if ALL active categories are done today (including the one just updated)
+    const activeIds = userData.activeCategoryIds;
+    const allDone = activeIds.every(id => {
+      if (id === catId) return true; // Just marked done
+      const prog = userData.categoryProgress[id];
+      return prog?.lastWatchedDate?.split('T')[0] === today.split('T')[0];
     });
-    setActiveView('home');
-    setSelectedCategoryId(null);
-    setSelectedVideo(null);
+
+    const newDailyCompletions = allDone && !userData.dailyCompletions?.includes(today.split('T')[0])
+      ? [...(userData.dailyCompletions || []), today.split('T')[0]]
+      : userData.dailyCompletions || [];
+
+    setUserData(prev => prev ? ({
+      ...prev,
+      dailyCompletions: newDailyCompletions,
+      categoryProgress: {
+        ...prev.categoryProgress,
+        [catId]: {
+          ...currentProgress,
+          lastWatchedDate: today,
+          streakCount: newStreak,
+          completedVideoIds: newCompletedVideos
+        }
+      }
+    }) : null);
   };
 
-  const markCategoryAsDone = (catId: string) => {
-    const today = new Date().toISOString();
-    setState(prev => {
-      const updatedCategories = prev.categories.map(c => {
-        if (c.id === catId) {
-          if (c.lastWatchedDate?.split('T')[0] === today.split('T')[0]) return c;
-          let newStreak = c.streakCount;
-          if (c.lastWatchedDate) {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            const yesterdayStr = yesterday.toISOString().split('T')[0];
-            const lastWatchedStr = c.lastWatchedDate.split('T')[0];
-            if (lastWatchedStr === yesterdayStr) newStreak += 1;
-            else if (lastWatchedStr !== today.split('T')[0]) newStreak = 1;
-          } else {
-            newStreak = 1;
-          }
-          return { ...c, lastWatchedDate: today, streakCount: newStreak };
-        }
-        return c;
-      });
-      return { ...prev, categories: updatedCategories };
-    });
-  };
-
-  const handleSaveAudio = (blob: Blob, duration: number) => {
-    if (!selectedCategory) return;
+  const handleSaveAudio = (catId: string, blob: Blob, duration: number) => {
+    if (!userData) return;
     const reader = new FileReader();
     reader.readAsDataURL(blob);
     reader.onloadend = () => {
-      const base64data = reader.result as string;
       const newEntry = {
         id: Math.random().toString(36).substr(2, 9),
         timestamp: new Date().toISOString(),
-        url: base64data
+        url: reader.result as string
       };
       
-      setState(prev => {
-        const updatedCats = prev.categories.map(c => 
-          c.id === selectedCategory.id 
-            ? { ...c, audioIds: [...(c.audioIds || []), newEntry.id] } 
-            : c
-        );
-        return { 
-          ...prev, 
-          audioEntries: [...(prev.audioEntries || []), newEntry],
-          categories: updatedCats
-        };
-      });
-      markCategoryAsDone(selectedCategory.id);
+      const currentProgress = userData.categoryProgress[catId] || { audioIds: [] };
+      
+      setUserData(prev => prev ? ({
+        ...prev,
+        audioEntries: [...prev.audioEntries, newEntry],
+        categoryProgress: {
+          ...prev.categoryProgress,
+          [catId]: {
+            ...currentProgress,
+            audioIds: [...(currentProgress.audioIds || []), newEntry.id]
+          }
+        }
+      }) : null);
+      
+      markCategoryAsDone(catId);
     };
   };
 
-  const handleDeleteAudio = (id: string) => {
-    setState(prev => ({
+  const handleSaveWriting = (catId: string, title: string, content: string) => {
+    if (!userData) return;
+    const newEntry = {
+      id: Math.random().toString(36).substr(2, 9),
+      title, content, timestamp: new Date().toISOString()
+    };
+
+    const currentProgress = userData.categoryProgress[catId] || { writeIds: [] };
+
+    setUserData(prev => prev ? ({
       ...prev,
-      audioEntries: prev.audioEntries.filter(e => e.id !== id),
-      categories: prev.categories.map(c => ({
-        ...c,
-        audioIds: c.audioIds?.filter(aid => aid !== id) || []
-      }))
-    }));
+      writeEntries: [...prev.writeEntries, newEntry],
+      categoryProgress: {
+        ...prev.categoryProgress,
+        [catId]: {
+          ...currentProgress,
+          writeIds: [...(currentProgress.writeIds || []), newEntry.id]
+        }
+      }
+    }) : null);
+    
+    markCategoryAsDone(catId);
   };
 
-  const handleGetAudioFeedback = async (id: string, audioUrl: string) => {
-    const feedback = await getAudioFeedback(audioUrl);
-    if (feedback) {
-      setState(prev => ({
-        ...prev,
-        audioEntries: prev.audioEntries.map(e => e.id === id ? { ...e, feedback } : e)
-      }));
-    } else {
-      alert("Failed to generate AI feedback. Please try again.");
+  // Feedback Handlers
+  const handleGetAudioFeedback = async (id: string, url: string) => {
+    const feedback = await getAudioFeedback(url);
+    if(feedback && userData) {
+      setUserData({
+        ...userData,
+        audioEntries: userData.audioEntries.map(e => e.id === id ? { ...e, feedback } : e)
+      });
     }
   };
 
   const handleGetWritingFeedback = async (id: string, title: string, content: string) => {
     const feedback = await getWritingFeedback(title, content);
-    if (feedback) {
-      setState(prev => ({
-        ...prev,
-        writeEntries: prev.writeEntries.map(e => e.id === id ? { ...e, feedback } : e)
-      }));
-    } else {
-      alert("Failed to generate AI feedback. Please try again.");
+    if(feedback && userData) {
+      setUserData({
+        ...userData,
+        writeEntries: userData.writeEntries.map(e => e.id === id ? { ...e, feedback } : e)
+      });
     }
   };
 
-  const handleSaveWriting = (title: string, content: string) => {
-    if (!selectedCategory) return;
-    const newEntry = {
-      id: Math.random().toString(36).substr(2, 9),
-      title,
-      content,
-      timestamp: new Date().toISOString()
-    };
-
-    setState(prev => {
-      const updatedCats = prev.categories.map(c => 
-        c.id === selectedCategory.id 
-          ? { ...c, writeIds: [...(c.writeIds || []), newEntry.id] } 
-          : c
-      );
-      return { 
-        ...prev, 
-        writeEntries: [...(prev.writeEntries || []), newEntry],
-        categories: updatedCats
-      };
-    });
-    markCategoryAsDone(selectedCategory.id);
-  };
-
-  const handleAddCategory = (name: string, type: CategoryType) => {
+  // Admin Handlers
+  const handleAddCategory = (name: string, description: string, type: CategoryType, icon: string) => {
     const newCat: Category = {
       id: Math.random().toString(36).substr(2, 9),
-      name,
-      type,
-      videoIds: [],
-      audioIds: [],
-      writeIds: [],
-      completedVideoIds: [],
-      lastWatchedDate: null,
-      streakCount: 0
+      name, description, type, icon, videoIds: []
     };
-    setState(prev => ({ ...prev, categories: [...prev.categories, newCat] }));
+    saveContent({ ...content, categories: [...content.categories, newCat] });
   };
 
   const handleDeleteCategory = (id: string) => {
-    setState(prev => ({ ...prev, categories: prev.categories.filter(c => c.id !== id) }));
+    saveContent({ ...content, categories: content.categories.filter(c => c.id !== id) });
   };
 
-  const handleAddVideo = (title: string, url: string, catId: string) => {
-    const yid = extractYoutubeId(url);
-    if (!yid) { alert("Invalid YouTube URL"); return; }
-    const newVid: Video = {
-      id: Math.random().toString(36).substr(2, 9),
-      title, youtubeUrl: url, youtubeId: yid,
-      thumbnailUrl: `https://img.youtube.com/vi/${yid}/hqdefault.jpg`
-    };
-    setState(prev => {
-      const updatedCats = prev.categories.map(c => c.id === catId ? { ...c, videoIds: [...c.videoIds, newVid.id] } : c);
-      return { ...prev, videos: [...prev.videos, newVid], categories: updatedCats };
+  const handleUpdateCategory = (id: string, newName: string, newDescription: string, newIcon: string) => {
+    saveContent({
+      ...content,
+      categories: content.categories.map(c => c.id === id ? { ...c, name: newName, description: newDescription, icon: newIcon } : c)
     });
   };
 
+  const handleAddVideo = (title: string, url: string, catId: string) => {
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+    const match = url.match(regExp);
+    const youtubeId = (match && match[2].length === 11) ? match[2] : null;
+    if(!youtubeId) return;
+
+    const newVid = {
+      id: Math.random().toString(36).substr(2, 9),
+      title, youtubeUrl: url, youtubeId,
+      thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`
+    };
+
+    const updatedCats = content.categories.map(c => c.id === catId ? { ...c, videoIds: [...c.videoIds, newVid.id] } : c);
+    saveContent({ categories: updatedCats, videos: [...content.videos, newVid] });
+  };
+
   const handleDeleteVideo = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      videos: prev.videos.filter(v => v.id !== id),
-      categories: prev.categories.map(c => ({ ...c, videoIds: c.videoIds.filter(vidId => vidId !== id) }))
-    }));
+    saveContent({ 
+      ...content, 
+      videos: content.videos.filter(v => v.id !== id),
+    });
   };
 
   const handleUpdateVideoTitle = (id: string, newTitle: string) => {
-    setState(prev => ({ ...prev, videos: prev.videos.map(v => v.id === id ? { ...v, title: newTitle } : v) }));
+    saveContent({
+      ...content,
+      videos: content.videos.map(v => v.id === id ? { ...v, title: newTitle } : v)
+    });
   };
 
-  const handleUpdateCategory = (id: string, newName: string) => {
-    setState(prev => ({ ...prev, categories: prev.categories.map(c => c.id === id ? { ...c, name: newName } : c) }));
+  const handleResetData = () => { 
+    if (confirm("Reset Global Content to defaults?")) {
+      saveContent({ categories: [], videos: [] });
+    }
+  };
+  
+  const handleImportData = (data: AppState) => { 
+    if (data.content) {
+      saveContent(data.content);
+      alert("Global Content Imported!");
+    } else {
+      alert("Invalid file format.");
+    }
   };
 
-  const handleResetData = () => { if (confirm("Reset to defaults?")) setState(INITIAL_STATE); };
-  const handleImportData = (data: AppState) => { setState(data); alert("Imported!"); };
+  // --- Route Components ---
 
-  if (loading || error) {
+  const categoriesWithProgress = content.categories.map(cat => {
+    const progress = userData?.categoryProgress[cat.id] || { 
+      streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
+    };
+    return { ...cat, ...progress };
+  });
+
+  const HomeRoute = () => {
+    const myCategories = categoriesWithProgress.filter(c => userData?.activeCategoryIds.includes(c.id));
+    const otherCategories = categoriesWithProgress.filter(c => !userData?.activeCategoryIds.includes(c.id));
+    const completedToday = myCategories.filter(c => c.lastWatchedDate?.split('T')[0] === new Date().toISOString().split('T')[0]).length;
+    const totalStreak = myCategories.reduce((acc, curr) => Math.max(acc, curr.streakCount || 0), 0);
+
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-white p-8 text-center">
-        <div className={`w-16 h-16 border-4 border-rose-500 border-t-transparent rounded-full mb-6 ${loading ? 'animate-spin' : ''}`}></div>
-        <h1 className="text-2xl font-black text-slate-800 mb-2">
-          {loading ? 'Connecting to Backend...' : 'Connectivity Issue'}
-        </h1>
-        {error && (
-          <div className="max-w-sm space-y-4">
-            <p className="text-slate-500 text-sm leading-relaxed">
-              Ensure the backend is running. If you're having trouble, check the connection:
+      <div className="pb-20">
+        <div className="pt-8 mb-8">
+          <h2 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter leading-none mb-4">
+            Fluency Goals
+          </h2>
+          <p className="text-slate-400 text-lg">Practice daily. Level up your English.</p>
+        </div>
+        
+        <StreakStrip completedDates={userData?.dailyCompletions || []} />
+        <MotivationSection completedCount={completedToday} totalCount={myCategories.length} streak={totalStreak} />
+        
+        {myCategories.length > 0 ? (
+          <CategoryGrid 
+            categories={myCategories} 
+            videos={content.videos} 
+            onSelectCategory={(cat) => navigate(`/category/${cat.id}`)} 
+          />
+        ) : (
+          <div className="mx-6 mt-12 p-10 bg-white rounded-[2rem] border-2 border-dashed border-slate-200 text-center">
+            <h3 className="text-2xl font-black text-slate-800 mb-3">No Active Goals</h3>
+            <p className="text-slate-500 max-w-md mx-auto leading-relaxed mb-8">
+              Your learning path is clear! Scroll down to explore available topics and add them to your daily fluency goals.
             </p>
-            <a 
-              href="http://127.0.0.1:3003/api/state" 
-              target="_blank" 
-              className="inline-block bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-mono text-xs border border-slate-200 hover:bg-slate-200 transition-colors"
+            <button 
+              onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}
+              className="inline-flex items-center gap-2 bg-slate-800 text-white px-8 py-4 rounded-2xl font-bold shadow-xl hover:bg-slate-700 active:scale-95 transition-all"
             >
-              http://127.0.0.1:3003/api/state
-            </a>
-            <div className="pt-4">
-              <button 
-                onClick={fetchData}
-                className="bg-rose-500 text-white px-8 py-3 rounded-2xl font-bold shadow-lg shadow-rose-200 active:scale-95 transition-all w-full"
-              >
-                Retry Connection
-              </button>
-            </div>
+              Explore Paths
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M14.707 12.293a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 14.586V3a1 1 0 012 0v11.586l2.293-2.293a1 1 0 011.414 0z" clipRule="evenodd" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        {otherCategories.length > 0 && (
+          <div className="mt-12 pt-12 border-t border-slate-200">
+            <h2 className="text-xl font-bold text-slate-400 uppercase tracking-wider mb-6">Other Available Paths</h2>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 opacity-75 hover:opacity-100 transition-opacity">
+                            {otherCategories.map(cat => (
+                              <div 
+                                key={cat.id} 
+                                title={`${cat.name}: ${cat.description || 'No description'}`}
+                                className="border border-slate-200 rounded-2xl p-6 bg-slate-50 flex flex-col justify-between"
+                              >
+                                <div>
+                                  <h3 className="font-bold text-lg text-slate-700">{cat.name}</h3>
+                                  {cat.description && <p className="text-xs text-slate-500 mt-2 line-clamp-3 leading-relaxed">{cat.description}</p>}
+                                </div>
+                                <button 
+                                  onClick={() => handleToggleGoal(cat.id)}
+                                  title={`Add ${cat.name} to your active daily fluency goals`}
+                                  className="mt-4 w-full py-2 bg-white border border-slate-300 rounded-xl text-slate-600 font-bold text-sm hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                                >
+                                  + Add to Goals
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+            
           </div>
         )}
       </div>
     );
+  };
+
+  const CategoryDetailRoute = () => {
+    const { id } = useParams();
+    const cat = categoriesWithProgress.find(c => c.id === id);
+    if (!cat) return <Navigate to="/" />;
+
+    return (
+      <>
+        <div className="mb-4 flex justify-end">
+            {userData?.activeCategoryIds.includes(cat.id) ? (
+              <button onClick={() => handleToggleGoal(cat.id)} className="text-xs text-red-400 underline">Remove from Goals</button>
+            ) : (
+              <button onClick={() => handleToggleGoal(cat.id)} className="text-xs text-green-600 font-bold">+ Add to Goals</button>
+            )}
+        </div>
+
+        {cat.type === 'video' && (
+          <VideoList 
+            category={cat} 
+            allVideos={content.videos} 
+            onSelectVideo={(v) => navigate(`/player/${cat.id}/${v.id}`)} 
+            onBack={() => navigate('/')} 
+          />
+        )}
+        {cat.type === 'audio' && (
+          <AudioRecorder 
+            category={cat} 
+            entries={(userData?.audioEntries || []).filter(e => cat.audioIds?.includes(e.id))} 
+            onSave={(blob, duration) => handleSaveAudio(cat.id, blob, duration)} 
+            onDelete={(id) => { /* Implement delete */ }}
+            onGetFeedback={handleGetAudioFeedback}
+            onBack={() => navigate('/')} 
+          />
+        )}
+        {cat.type === 'write' && (
+          <WritingForm 
+            category={cat} 
+            entries={(userData?.writeEntries || []).filter(e => cat.writeIds?.includes(e.id))} 
+            onSave={(title, content) => handleSaveWriting(cat.id, title, content)} 
+            onGetFeedback={handleGetWritingFeedback}
+            onBack={() => navigate('/')} 
+          />
+        )}
+      </>
+    );
+  };
+
+  const PlayerRoute = () => {
+    const { categoryId, videoId } = useParams();
+    
+    const cat = categoriesWithProgress.find(c => c.id === categoryId);
+    const video = content.videos.find(v => v.id === videoId);
+    
+    if (!cat || !video) return <Navigate to="/" />;
+
+    return (
+      <PlayerView 
+        video={video} 
+        category={cat} 
+        onComplete={() => { markCategoryAsDone(cat.id, video.id); navigate(`/category/${cat.id}`); }} 
+        onBack={() => navigate(`/category/${cat.id}`)} 
+      />
+    );
+  };
+
+  // --- Render ---
+
+  // Check auth for non-login routes
+  if (initialLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-white p-8 text-center">
+        <div className="w-16 h-16 border-4 border-rose-500 border-t-transparent rounded-full mb-6 animate-spin"></div>
+        <h1 className="text-xl font-black text-slate-800">Loading your fluency path...</h1>
+      </div>
+    );
   }
 
-  const completedToday = state.categories.filter(c => c.lastWatchedDate?.split('T')[0] === new Date().toISOString().split('T')[0]).length;
-  const totalStreak = state.categories.reduce((acc, curr) => Math.max(acc, curr.streakCount), 0);
+  if (!user && !window.location.pathname.startsWith('/login')) {
+    return <Navigate to="/login" />;
+  }
 
   return (
-    <Layout activeView={activeView} onNavigate={setActiveView}>
-      <div className={`fixed top-20 right-8 z-50 transition-all duration-500 ${syncing ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4 pointer-events-none'}`}>
-        <div className="bg-slate-900 text-white text-[10px] font-black tracking-widest px-4 py-2 rounded-full shadow-2xl flex items-center gap-3">
-          <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-          SAVING...
-        </div>
-      </div>
+    <Routes>
+      <Route path="/login" element={!user ? <Auth onLogin={handleLogin} /> : <Navigate to="/" />} />
+      
+      <Route path="/" element={
+        <Layout activeView="home" onNavigate={(v) => v === 'admin' ? navigate('/admin') : navigate('/')} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+          <HomeRoute />
+        </Layout>
+      } />
 
-      {activeView === 'home' && (
-        <div className="pb-20">
-          <div className="pt-8 mb-8">
-            <h2 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter leading-none mb-4">
-              Daily Goals
-            </h2>
-            <p className="text-slate-400 text-lg">One video per category. Every single day.</p>
-          </div>
-          <MotivationSection completedCount={completedToday} totalCount={state.categories.length} streak={totalStreak} />
-          <CategoryGrid categories={state.categories} videos={state.videos} onSelectCategory={handleSelectCategory} />
-        </div>
-      )}
-
-      {activeView === 'category' && selectedCategory && (
-        <>
-          {selectedCategory.type === 'video' && (
-            <VideoList category={selectedCategory} allVideos={state.videos} onSelectVideo={handleSelectVideo} onBack={() => { setActiveView('home'); setSelectedCategoryId(null); }} />
-          )}
-          {selectedCategory.type === 'audio' && (
-            <AudioRecorder 
-              category={selectedCategory} 
-              entries={(state.audioEntries || []).filter(e => selectedCategory.audioIds?.includes(e.id))} 
-              onSave={handleSaveAudio} 
-              onDelete={handleDeleteAudio}
-              onGetFeedback={handleGetAudioFeedback}
-              onBack={() => { setActiveView('home'); setSelectedCategoryId(null); }} 
+      <Route path="/admin" element={
+        <Layout activeView="admin" onNavigate={(v) => v === 'home' ? navigate('/') : null} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+          {user?.role === 'admin' ? (
+            <AdminPanel 
+              categories={content.categories} videos={content.videos}
+              onAddCategory={handleAddCategory} onDeleteCategory={handleDeleteCategory} 
+              onUpdateCategory={handleUpdateCategory}
+              onAddVideo={handleAddVideo} onDeleteVideo={handleDeleteVideo}
+              onUpdateVideoTitle={handleUpdateVideoTitle} 
+              onResetData={handleResetData} 
+              onImportData={handleImportData}
             />
-          )}
-          {selectedCategory.type === 'write' && (
-            <WritingForm 
-              category={selectedCategory} 
-              entries={(state.writeEntries || []).filter(e => selectedCategory.writeIds?.includes(e.id))} 
-              onSave={handleSaveWriting} 
-              onGetFeedback={handleGetWritingFeedback}
-              onBack={() => { setActiveView('home'); setSelectedCategoryId(null); }} 
-            />
-          )}
-        </>
-      )}
+          ) : <div className="p-8 text-center">Access Restricted</div>}
+        </Layout>
+      } />
 
-      {activeView === 'player' && selectedVideo && selectedCategory && (
-        <PlayerView video={selectedVideo} category={selectedCategory} onComplete={handleCompleteCategory} onBack={() => setActiveView('category')} />
-      )}
+      <Route path="/category/:id" element={
+        <Layout activeView="category" onNavigate={() => navigate('/')} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+          <CategoryDetailRoute />
+        </Layout>
+      } />
 
-      {activeView === 'admin' && (
-        <AdminPanel 
-          categories={state.categories} videos={state.videos}
-          onAddCategory={handleAddCategory} onDeleteCategory={handleDeleteCategory} onUpdateCategory={handleUpdateCategory}
-          onAddVideo={handleAddVideo} onDeleteVideo={handleDeleteVideo}
-          onUpdateVideoTitle={handleUpdateVideoTitle} onResetData={handleResetData} onImportData={handleImportData}
-        />
-      )}
-    </Layout>
+      <Route path="/player/:categoryId/:videoId" element={
+        <Layout activeView="player" onNavigate={() => navigate('/')} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+          <PlayerRoute />
+        </Layout>
+      } />
+    </Routes>
   );
-}
+};
+
+const App = () => (
+  <BrowserRouter>
+    <AppContent />
+  </BrowserRouter>
+);
 
 export default App;

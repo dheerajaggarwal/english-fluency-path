@@ -1,5 +1,5 @@
 {
-  "name": "TubeGoal: Daily Video Tracker",
-  "description": "A mobile-first YouTube video organizer that motivates you to watch one video per category daily to maintain your learning streaks.",
+  "name": "English Fluency Tracker",
+  "description": "A mobile-first tool to track and improve English fluency through curated videos, audio recordings, and writing practice with AI feedback.",
   "requestFramePermissions": []
 }

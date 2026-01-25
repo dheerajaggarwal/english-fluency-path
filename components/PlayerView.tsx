@@ -11,8 +11,6 @@ interface PlayerViewProps {
 
 export const PlayerView: React.FC<PlayerViewProps> = ({ video, category, onComplete, onBack }) => {
   const [marked, setMarked] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-  const [useNoCookie, setUseNoCookie] = useState(false);
 
   const handleComplete = () => {
     setMarked(true);
@@ -21,10 +19,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({ video, category, onCompl
     }, 1500);
   };
 
-  // Error 153 is often caused by 'origin' parameter conflicts or 'modestbranding' 
-  // in specific browser environments. We use a stripped-back URL format.
-  const baseUrl = useNoCookie ? 'www.youtube-nocookie.com' : 'www.youtube.com';
-  const embedUrl = `https://${baseUrl}/embed/${video.youtubeId}?rel=0&enablejsapi=1`;
+  const embedUrl = `https://www.youtube.com/embed/${video.youtubeId}?rel=0&enablejsapi=1`;
 
   return (
     <div className="flex flex-col h-full bg-slate-950 animate-in fade-in zoom-in duration-300 relative">
@@ -47,7 +42,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({ video, category, onCompl
         {/* Video Frame */}
         <div className="aspect-video w-full bg-black flex items-center justify-center relative shadow-2xl overflow-hidden">
           <iframe
-            key={`${video.id}-${useNoCookie}`}
+            key={video.id}
             width="100%"
             height="100%"
             src={embedUrl}
@@ -65,76 +60,34 @@ export const PlayerView: React.FC<PlayerViewProps> = ({ video, category, onCompl
         
         {/* Controls and Info */}
         <div className="bg-slate-900 p-6 flex-1 flex flex-col border-t border-slate-800">
-          <div className="mb-6">
-            <h2 className="text-lg font-bold text-white mb-1 leading-tight">{video.title}</h2>
+          <div className="flex items-start justify-between gap-4 mb-6">
+            <h2 className="text-lg font-bold text-white leading-tight flex-1">{video.title}</h2>
             
-            <div className="flex gap-4 items-center mt-2">
-              <button 
-                onClick={() => setShowHelp(!showHelp)}
-                className="text-rose-400 text-[10px] font-bold uppercase tracking-tighter flex items-center gap-1 opacity-80"
-              >
-                {showHelp ? 'Hide Help' : 'Fix Error 153?'}
-                <svg xmlns="http://www.w3.org/2000/svg" className={`h-3 w-3 transition-transform ${showHelp ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
-                </svg>
-              </button>
-              
-              <button 
-                onClick={() => setUseNoCookie(!useNoCookie)}
-                className="text-blue-400 text-[10px] font-bold uppercase tracking-tighter flex items-center gap-1 opacity-80"
-              >
-                Switch Player Mode
-              </button>
-            </div>
-            
-            {showHelp && (
-              <div className="mt-4 p-4 bg-slate-800/80 rounded-2xl border border-slate-700 text-[11px] text-slate-300 leading-relaxed animate-in slide-in-from-top-2">
-                <p className="mb-3">
-                  <span className="text-rose-400 font-bold block mb-1">Why is this happening?</span>
-                  Error 153/150 usually means the video owner has blocked embedding for this specific video. You can't fix it from here, but you can bypass it:
-                </p>
-                <div className="space-y-2">
-                  <a 
-                    href={video.youtubeUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 bg-rose-600 text-white py-3 rounded-xl font-black transition-all active:scale-95 shadow-lg shadow-rose-900/40"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            <div className="shrink-0">
+              {marked ? (
+                <div className="flex items-center gap-2 text-green-400 font-black text-sm animate-in zoom-in duration-300">
+                  <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                     </svg>
-                    WATCH ON YOUTUBE
-                  </a>
-                  <p className="text-center text-[10px] text-slate-500 italic">
-                    Open, watch, then come back here to mark it complete!
-                  </p>
+                  </div>
+                  <span>DONE!</span>
                 </div>
-              </div>
-            )}
+              ) : (
+                <button 
+                  onClick={handleComplete}
+                  className="bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white px-4 py-2 rounded-xl font-bold text-xs shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  MARK DONE
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="mt-auto space-y-4">
-            {marked ? (
-              <div className="flex flex-col items-center justify-center py-6 animate-in zoom-in duration-300">
-                <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center text-white mb-3 shadow-lg shadow-green-500/40">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <p className="text-green-400 font-black text-xl tracking-tight">PROGRESS SAVED!</p>
-              </div>
-            ) : (
-              <button 
-                onClick={handleComplete}
-                className="w-full bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white py-5 rounded-2xl font-black text-lg shadow-2xl shadow-rose-900/40 flex items-center justify-center gap-3 active:scale-[0.97] transition-all border-b-4 border-rose-800"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                MARK AS WATCHED
-              </button>
-            )}
-            
+          <div className="mt-auto">
             <p className="text-center text-[10px] text-slate-500 font-medium">
               Daily task for {category.name}
             </p>

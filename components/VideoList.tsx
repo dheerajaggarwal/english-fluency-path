@@ -11,6 +11,8 @@ interface VideoListProps {
 
 export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSelectVideo, onBack }) => {
   const categoryVideos = allVideos.filter(v => category.videoIds.includes(v.id));
+  const completedIds = category.completedVideoIds || [];
+  const nextVideo = categoryVideos.find(v => !completedIds.includes(v.id));
 
   return (
     <div className="px-6 py-6 animate-in slide-in-from-right duration-300">
@@ -26,18 +28,62 @@ export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSel
 
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-slate-800">{category.name}</h2>
-        <p className="text-slate-400 text-sm mt-1">{categoryVideos.length} videos curated for you.</p>
+        <p className="text-slate-400 text-sm mt-1">
+          {completedIds.length} / {categoryVideos.length} completed
+        </p>
       </div>
 
+      {nextVideo && (
+        <div className="mb-8">
+          <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">Today's Task</h3>
+          <button
+            onClick={() => onSelectVideo(nextVideo)}
+            className="w-full flex flex-col md:flex-row gap-4 p-4 bg-gradient-to-br from-rose-500 to-red-600 rounded-3xl shadow-lg shadow-rose-200 text-left group active:scale-[0.98] transition-all"
+          >
+            <div className="w-full md:w-48 aspect-video rounded-xl overflow-hidden bg-black/20 shadow-inner shrink-0 relative">
+              <img src={nextVideo.thumbnailUrl} alt={nextVideo.title} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white ml-1" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col justify-center text-white py-2">
+              <span className="bg-white/20 w-fit text-[10px] font-bold px-2 py-1 rounded-lg mb-2 backdrop-blur-md">
+                Up Next
+              </span>
+              <h4 className="font-bold text-lg leading-tight mb-2 line-clamp-2">
+                {nextVideo.title}
+              </h4>
+              <p className="text-rose-100 text-sm font-medium flex items-center gap-2">
+                Click to start watching &rarr;
+              </p>
+            </div>
+          </button>
+        </div>
+      )}
+
       <div className="space-y-4">
+        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">All Videos</h3>
         {categoryVideos.map((video) => (
           <button
             key={video.id}
             onClick={() => onSelectVideo(video)}
-            className="w-full flex gap-4 p-3 bg-white rounded-2xl border border-slate-100 shadow-sm active:scale-[0.98] transition-transform text-left"
+            className={`w-full flex gap-4 p-3 rounded-2xl border transition-transform text-left ${
+              nextVideo?.id === video.id ? 'bg-slate-50 border-rose-200 ring-1 ring-rose-100' : 'bg-white border-slate-100 shadow-sm active:scale-[0.98]'
+            }`}
           >
-            <div className="w-24 shrink-0 aspect-video rounded-lg overflow-hidden bg-slate-200">
-              <img src={video.thumbnailUrl} alt={video.title} className="w-full h-full object-cover" />
+            <div className="w-24 shrink-0 aspect-video rounded-lg overflow-hidden bg-slate-200 relative">
+              <img src={video.thumbnailUrl} alt={video.title} className={`w-full h-full object-cover ${category.completedVideoIds?.includes(video.id) ? 'grayscale' : ''}`} />
+              {category.completedVideoIds?.includes(video.id) && (
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-white" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                  </svg>
+                </div>
+              )}
             </div>
             <div className="flex flex-col justify-center overflow-hidden">
               <h4 className="font-bold text-slate-800 text-sm line-clamp-2 leading-tight">

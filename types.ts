@@ -1,5 +1,6 @@
 
 export type CategoryType = 'video' | 'audio' | 'write';
+export type UserRole = 'admin' | 'user';
 
 export interface Video {
   id: string;
@@ -12,7 +13,7 @@ export interface Video {
 export interface AudioEntry {
   id: string;
   timestamp: string;
-  url: string; // Base64 or Blob URL
+  url: string; 
   feedback?: string;
 }
 
@@ -24,25 +25,45 @@ export interface WriteEntry {
   feedback?: string;
 }
 
+// Global Content (Managed by Admin)
 export interface Category {
   id: string;
   name: string;
+  description?: string;
   type: CategoryType;
-  videoIds: string[]; // Only for 'video' type
-  audioIds: string[]; // Only for 'audio' type
-  writeIds: string[]; // Only for 'write' type
-  completedVideoIds: string[]; // Track individual watched videos
-  lastWatchedDate: string | null; // ISO string for the last date an action was completed
+  icon?: string; // Key for the icon
+  videoIds: string[]; // For 'video' type, references global videos
+}
+
+export interface ContentState {
+  categories: Category[];
+  videos: Video[];
+}
+
+// User Specific Progress
+export interface CategoryProgress {
   streakCount: number;
+  lastWatchedDate: string | null;
+  completedVideoIds: string[];
+  audioIds: string[]; // References user's audioEntries
+  writeIds: string[]; // References user's writeEntries
+}
+
+export interface UserData {
+  role: UserRole;
+  activeCategoryIds: string[]; // User's selected goals
+  dailyCompletions: string[]; // Dates (ISO YYYY-MM-DD) where all active goals were met
+  categoryProgress: Record<string, CategoryProgress>; // Keyed by categoryId
+  audioEntries: AudioEntry[];
+  writeEntries: WriteEntry[];
 }
 
 export type View = 'home' | 'category' | 'admin' | 'player';
 
+// Legacy AppState for compatibility during migration (optional, or remove)
 export interface AppState {
-  categories: Category[];
-  videos: Video[];
-  audioEntries: AudioEntry[];
-  writeEntries: WriteEntry[];
+  content: ContentState;
+  userData: UserData;
 }
 
 export interface MotivationMessage {
