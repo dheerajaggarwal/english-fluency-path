@@ -1,0 +1,5 @@
+{
+  "watch": ["server.js", "App.tsx", "index.tsx", "components", "services", "constants.ts", "types.ts"],
+  "ext": "js,ts,tsx,html,css",
+  "exec": "npm run build && node server.js"
+}
