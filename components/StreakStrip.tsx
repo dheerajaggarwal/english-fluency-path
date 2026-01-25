@@ -27,21 +27,24 @@ export const StreakStrip: React.FC<StreakStripProps> = ({ completedDates }) => {
   // Scroll to today on mount
   useEffect(() => {
     if (scrollRef.current) {
-      const todayEl = scrollRef.current.querySelector('.is-today');
+      const todayEl = scrollRef.current.querySelector('.is-today') as HTMLElement;
       if (todayEl) {
-        todayEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        // Calculate scroll position manually to avoid shaking the whole page
+        const container = scrollRef.current;
+        const scrollLeft = todayEl.offsetLeft - (container.clientWidth / 2) + (todayEl.clientWidth / 2);
+        container.scrollTo({ left: scrollLeft, behavior: 'smooth' });
       }
     }
   }, []);
 
   return (
-    <div className="mb-8 overflow-hidden">
+    <div className="mb-8 overflow-hidden w-full">
       <h3 className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em] mb-4 px-2">
         {today.toLocaleString('default', { month: 'long' })} Streak
       </h3>
       <div 
         ref={scrollRef}
-        className="flex gap-3 overflow-x-auto pb-4 px-2 hide-scrollbar snap-x"
+        className="flex gap-3 overflow-x-auto pb-4 px-2 hide-scrollbar snap-x w-full"
       >
         {dates.map(({ day, dateString, isToday, isFuture, dateObj }) => {
           const isCompleted = completedDates.includes(dateString);

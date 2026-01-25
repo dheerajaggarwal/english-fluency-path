@@ -189,7 +189,6 @@ const AppContent = () => {
   };
 
   const handleSaveAudio = (catId: string, blob: Blob, duration: number) => {
-    if (!userData) return;
     const reader = new FileReader();
     reader.readAsDataURL(blob);
     reader.onloadend = () => {
@@ -199,46 +198,110 @@ const AppContent = () => {
         url: reader.result as string
       };
       
-      const currentProgress = userData.categoryProgress[catId] || { audioIds: [] };
-      
-      setUserData(prev => prev ? ({
-        ...prev,
-        audioEntries: [...prev.audioEntries, newEntry],
-        categoryProgress: {
-          ...prev.categoryProgress,
-          [catId]: {
-            ...currentProgress,
-            audioIds: [...(currentProgress.audioIds || []), newEntry.id]
-          }
+      setUserData(prev => {
+        if (!prev) return null;
+        
+        const currentProgress = prev.categoryProgress[catId] || { 
+          streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
+        };
+
+        // Logic from markCategoryAsDone
+        const today = new Date().toISOString();
+        const isDoneToday = currentProgress.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+        let newStreak = currentProgress.streakCount;
+        
+        if (!isDoneToday) {
+          if (currentProgress.lastWatchedDate) {
+            const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+            const last = new Date(currentProgress.lastWatchedDate);
+            if (last.toDateString() === yesterday.toDateString()) newStreak++;
+            else newStreak = 1;
+          } else newStreak = 1;
         }
-      }) : null);
-      
-      markCategoryAsDone(catId);
+
+        // Check daily completion
+        const activeIds = prev.activeCategoryIds;
+        const allDone = activeIds.every(id => {
+          if (id === catId) return true; // Will be done after this update
+          const prog = prev.categoryProgress[id];
+          return prog?.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+        });
+
+        const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today.split('T')[0])
+          ? [...(prev.dailyCompletions || []), today.split('T')[0]]
+          : prev.dailyCompletions || [];
+
+        return {
+          ...prev,
+          audioEntries: [...prev.audioEntries, newEntry],
+          dailyCompletions: newDailyCompletions,
+          categoryProgress: {
+            ...prev.categoryProgress,
+            [catId]: {
+              ...currentProgress,
+              audioIds: [...(currentProgress.audioIds || []), newEntry.id],
+              lastWatchedDate: today,
+              streakCount: newStreak
+            }
+          }
+        };
+      });
     };
   };
 
   const handleSaveWriting = (catId: string, title: string, content: string) => {
-    if (!userData) return;
     const newEntry = {
       id: Math.random().toString(36).substr(2, 9),
       title, content, timestamp: new Date().toISOString()
     };
 
-    const currentProgress = userData.categoryProgress[catId] || { writeIds: [] };
+    setUserData(prev => {
+      if (!prev) return null;
 
-    setUserData(prev => prev ? ({
-      ...prev,
-      writeEntries: [...prev.writeEntries, newEntry],
-      categoryProgress: {
-        ...prev.categoryProgress,
-        [catId]: {
-          ...currentProgress,
-          writeIds: [...(currentProgress.writeIds || []), newEntry.id]
-        }
+      const currentProgress = prev.categoryProgress[catId] || { 
+        streakCount: 0, lastWatchedDate: null, completedVideoIds: [], audioIds: [], writeIds: [] 
+      };
+
+      // Logic from markCategoryAsDone
+      const today = new Date().toISOString();
+      const isDoneToday = currentProgress.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+      let newStreak = currentProgress.streakCount;
+      
+      if (!isDoneToday) {
+        if (currentProgress.lastWatchedDate) {
+          const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+          const last = new Date(currentProgress.lastWatchedDate);
+          if (last.toDateString() === yesterday.toDateString()) newStreak++;
+          else newStreak = 1;
+        } else newStreak = 1;
       }
-    }) : null);
-    
-    markCategoryAsDone(catId);
+
+      const activeIds = prev.activeCategoryIds;
+      const allDone = activeIds.every(id => {
+        if (id === catId) return true;
+        const prog = prev.categoryProgress[id];
+        return prog?.lastWatchedDate?.split('T')[0] === today.split('T')[0];
+      });
+
+      const newDailyCompletions = allDone && !prev.dailyCompletions?.includes(today.split('T')[0])
+        ? [...(prev.dailyCompletions || []), today.split('T')[0]]
+        : prev.dailyCompletions || [];
+
+      return {
+        ...prev,
+        writeEntries: [...prev.writeEntries, newEntry],
+        dailyCompletions: newDailyCompletions,
+        categoryProgress: {
+          ...prev.categoryProgress,
+          [catId]: {
+            ...currentProgress,
+            writeIds: [...(currentProgress.writeIds || []), newEntry.id],
+            lastWatchedDate: today,
+            streakCount: newStreak
+          }
+        }
+      };
+    });
   };
 
   // Feedback Handlers

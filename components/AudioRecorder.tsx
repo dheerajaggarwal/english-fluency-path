@@ -18,7 +18,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
   const [loadingFeedbackId, setLoadingFeedbackId] = useState<string | null>(null);
   const [expandedFeedbackId, setExpandedFeedbackId] = useState<string | null>(null);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
-  const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
+  const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -31,15 +31,22 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
-      const chunks: Blob[] = [];
+      chunksRef.current = []; // Reset chunks
 
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
+        if (e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
       };
 
       recorder.onstop = () => {
-        const audioBlob = new Blob(chunks, { type: 'audio/webm' });
-        onSave(audioBlob, recordingDuration);
+        const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        console.log("Recording stopped. Blob size:", audioBlob.size);
+        if (audioBlob.size > 0) {
+          onSave(audioBlob, recordingDuration);
+        } else {
+          console.warn("Audio recording empty.");
+        }
         const tracks = stream.getTracks();
         tracks.forEach(track => track.stop());
       };
@@ -47,7 +54,6 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
       recorder.start();
       setMediaRecorder(recorder);
       setIsRecording(true);
-      setAudioChunks(chunks);
 
       timerRef.current = setInterval(() => {
         setRecordingDuration(prev => prev + 1);
