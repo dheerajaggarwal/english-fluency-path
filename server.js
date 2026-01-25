@@ -1,3 +1,4 @@
+require('dotenv').config();
 const app = require('./api/index.js');
 const PORT = 3003;
 
