@@ -381,20 +381,61 @@ const AppContent = () => {
     });
   };
 
-  const handleAddVideo = (title: string, url: string, catId: string) => {
+  const handleAddVideo = (title: string, url: string, catId: string, customAttributes?: Record<string, string>) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     const youtubeId = (match && match[2].length === 11) ? match[2] : null;
     if(!youtubeId) return;
 
-    const newVid = {
+    const newVid: Video = {
       id: Math.random().toString(36).substr(2, 9),
       title, youtubeUrl: url, youtubeId,
-      thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`
+      thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`,
+      customAttributes
     };
 
     const updatedCats = content.categories.map(c => c.id === catId ? { ...c, videoIds: [...c.videoIds, newVid.id] } : c);
     saveContent({ categories: updatedCats, videos: [...content.videos, newVid] });
+  };
+
+  const handleAddVideos = (videosToAdd: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[]) => {
+    const newVideos: Video[] = [];
+    const categoryUpdates: Record<string, string[]> = {}; // catId -> videoIds
+
+    videosToAdd.forEach(v => {
+      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+      const match = v.url.match(regExp);
+      const youtubeId = (match && match[2].length === 11) ? match[2] : null;
+      
+      if (youtubeId) {
+        const newVid: Video = {
+          id: Math.random().toString(36).substr(2, 9),
+          title: v.title,
+          youtubeUrl: v.url,
+          youtubeId,
+          thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`,
+          customAttributes: v.customAttributes
+        };
+        newVideos.push(newVid);
+        
+        if (!categoryUpdates[v.categoryId]) {
+          categoryUpdates[v.categoryId] = [];
+        }
+        categoryUpdates[v.categoryId].push(newVid.id);
+      }
+    });
+
+    if (newVideos.length === 0) return;
+
+    const updatedCats = content.categories.map(c => {
+      if (categoryUpdates[c.id]) {
+        return { ...c, videoIds: [...c.videoIds, ...categoryUpdates[c.id]] };
+      }
+      return c;
+    });
+
+    saveContent({ categories: updatedCats, videos: [...content.videos, ...newVideos] });
+    alert(`Successfully imported ${newVideos.length} videos.`);
   };
 
   const handleDeleteVideo = (id: string) => {
@@ -605,7 +646,9 @@ const AppContent = () => {
               categories={content.categories} videos={content.videos}
               onAddCategory={handleAddCategory} onDeleteCategory={handleDeleteCategory} 
               onUpdateCategory={handleUpdateCategory}
-              onAddVideo={handleAddVideo} onDeleteVideo={handleDeleteVideo}
+              onAddVideo={handleAddVideo} 
+              onAddVideos={handleAddVideos}
+              onDeleteVideo={handleDeleteVideo}
               onUpdateVideoTitle={handleUpdateVideoTitle} 
               onResetData={handleResetData} 
               onImportData={handleImportData}

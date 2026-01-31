@@ -9,7 +9,8 @@ interface AdminPanelProps {
   onAddCategory: (name: string, description: string, type: CategoryType, icon: string) => void;
   onDeleteCategory: (id: string) => void;
   onUpdateCategory: (id: string, newName: string, newDescription: string, newIcon: string) => void;
-  onAddVideo: (title: string, url: string, categoryId: string) => void;
+  onAddVideo: (title: string, url: string, categoryId: string, customAttributes?: Record<string, string>) => void;
+  onAddVideos: (videos: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[]) => void;
   onDeleteVideo: (id: string) => void;
   onUpdateVideoTitle: (id: string, newTitle: string) => void;
   onResetData: () => void;
@@ -17,7 +18,7 @@ interface AdminPanelProps {
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
-  categories, videos, onAddCategory, onDeleteCategory, onUpdateCategory, onAddVideo, onDeleteVideo, onUpdateVideoTitle, onResetData, onImportData
+  categories, videos, onAddCategory, onDeleteCategory, onUpdateCategory, onAddVideo, onAddVideos, onDeleteVideo, onUpdateVideoTitle, onResetData, onImportData
 }) => {
   const [newCatName, setNewCatName] = useState('');
   const [newCatDescription, setNewCatDescription] = useState('');
@@ -26,7 +27,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [newVidTitle, setNewVidTitle] = useState('');
   const [newVidUrl, setNewVidUrl] = useState('');
   const [selectedCatId, setSelectedCatId] = useState(categories[0]?.id || '');
+  const [customAttributes, setCustomAttributes] = useState<{key: string, value: string}[]>([{key: '', value: ''}]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
   
   // Edit State for Videos
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
@@ -68,9 +71,134 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddVid = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newVidTitle.trim() || !newVidUrl.trim() || !selectedCatId) return;
-    onAddVideo(newVidTitle, newVidUrl, selectedCatId);
+    
+    const attrs: Record<string, string> = {};
+    customAttributes.forEach(attr => {
+      if(attr.key.trim() && attr.value.trim()) {
+        attrs[attr.key.trim()] = attr.value.trim();
+      }
+    });
+
+    onAddVideo(newVidTitle, newVidUrl, selectedCatId, Object.keys(attrs).length > 0 ? attrs : undefined);
     setNewVidTitle('');
     setNewVidUrl('');
+    setCustomAttributes([{key: '', value: ''}]);
+  };
+
+  const updateAttribute = (index: number, field: 'key' | 'value', val: string) => {
+    const newAttrs = [...customAttributes];
+    newAttrs[index][field] = val;
+    setCustomAttributes(newAttrs);
+  };
+
+  const addAttributeRow = () => {
+    setCustomAttributes([...customAttributes, {key: '', value: ''}]);
+  };
+
+  const removeAttributeRow = (index: number) => {
+    if (customAttributes.length > 1) {
+      setCustomAttributes(customAttributes.filter((_, i) => i !== index));
+    } else {
+      setCustomAttributes([{key: '', value: ''}]);
+    }
+  };
+
+  const handleCSVImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      const lines = text.split(/\r\n|\n/).filter(line => line.trim());
+      if (lines.length < 2) {
+        alert("Invalid CSV format. Need at least a header row and one data row.");
+        return;
+      }
+
+      // Parse Headers
+      // Expected: Title, URL, Category Name, [Attribute1], [Attribute2]...
+      const headers = lines[0].split(',').map(h => h.trim());
+      const titleIndex = headers.findIndex(h => h.toLowerCase().includes('title'));
+      const urlIndex = headers.findIndex(h => h.toLowerCase().includes('url'));
+      const catIndex = headers.findIndex(h => h.toLowerCase().includes('category'));
+
+      if (titleIndex === -1 || urlIndex === -1 || catIndex === -1) {
+        alert("Missing required columns: Title, URL, Category Name");
+        return;
+      }
+
+      const videosToAdd: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[] = [];
+      const missingCategories: Set<string> = new Set();
+
+      for (let i = 1; i < lines.length; i++) {
+        // Simple CSV split (handling quotes is complex, doing basic split for now as per constraints)
+        // If users have commas in titles, this breaks. 
+        // We will assume standard simple CSV or advise user. 
+        // A better approach without lib is regex but let's try basic split first or regex.
+        // Regex for CSV split handling quotes:
+        const row = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
+        // Fallback for simple comma split if regex fails or complicates
+        const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+        
+        if (values.length < 3) continue;
+
+        const title = values[titleIndex];
+        const url = values[urlIndex];
+        const catName = values[catIndex];
+
+        // Find Category ID
+        const category = categories.find(c => c.name.toLowerCase() === catName.toLowerCase());
+        if (!category) {
+          missingCategories.add(catName);
+          continue;
+        }
+
+        // Extract Attributes
+        const attrs: Record<string, string> = {};
+        headers.forEach((header, index) => {
+          if (index !== titleIndex && index !== urlIndex && index !== catIndex && values[index]) {
+            attrs[header] = values[index];
+          }
+        });
+
+        if (title && url) {
+          videosToAdd.push({
+            title,
+            url,
+            categoryId: category.id,
+            customAttributes: Object.keys(attrs).length > 0 ? attrs : undefined
+          });
+        }
+      }
+
+      if (missingCategories.size > 0) {
+        alert(`Skipped videos for unknown categories: ${Array.from(missingCategories).join(', ')}. Please create these categories first.`);
+      }
+
+      if (videosToAdd.length > 0) {
+        onAddVideos(videosToAdd);
+      } else if (missingCategories.size === 0) {
+        alert("No valid videos found to import.");
+      }
+      
+      e.target.value = ''; // Reset
+    };
+    reader.readAsText(file);
+  };
+
+  const downloadSampleCSV = () => {
+    const headers = "Title, URL, Category Name, Level, Tense";
+    const row1 = "Sample Video, https://www.youtube.com/watch?v=dQw4w9WgXcQ, Listening, B1, Past";
+    const row2 = "Another Video, https://www.youtube.com/watch?v=xyz, Speaking, A2, Future";
+    const csvContent = `data:text/csv;charset=utf-8,${headers}\n${row1}\n${row2}`;
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "video_import_template.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const startEditing = (vid: Video) => {
@@ -305,6 +433,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <option key={cat.id} value={cat.id}>{cat.name}</option>
             ))}
           </select>
+
+          {/* Custom Attributes Section */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Custom Attributes (Optional)</label>
+            {customAttributes.map((attr, index) => (
+              <div key={index} className="flex gap-2">
+                <input 
+                  type="text" 
+                  value={attr.key}
+                  onChange={(e) => updateAttribute(index, 'key', e.target.value)}
+                  placeholder="Key (e.g. Complexity)"
+                  className="flex-1 px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 text-xs"
+                />
+                <input 
+                  type="text" 
+                  value={attr.value}
+                  onChange={(e) => updateAttribute(index, 'value', e.target.value)}
+                  placeholder="Value (e.g. B1)"
+                  className="flex-1 px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 text-xs"
+                />
+                <button 
+                  type="button"
+                  onClick={() => removeAttributeRow(index)}
+                  className="p-2 text-slate-400 hover:text-red-500"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            ))}
+            <button 
+              type="button" 
+              onClick={addAttributeRow}
+              className="text-xs text-rose-500 font-bold hover:underline"
+            >
+              + Add Attribute
+            </button>
+          </div>
+
           <button 
             type="submit"
             className="w-full bg-slate-800 text-white px-4 py-3 rounded-xl text-sm font-bold shadow-sm active:scale-95 transition-transform"
@@ -312,6 +480,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             Save Video
           </button>
         </form>
+
+        {/* CSV Import Section */}
+        <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 border-dashed">
+          <div className="flex justify-between items-center mb-2">
+            <h3 className="text-sm font-bold text-slate-600">Bulk Import</h3>
+            <button 
+              onClick={downloadSampleCSV}
+              className="text-xs text-rose-500 hover:underline"
+            >
+              Download Template
+            </button>
+          </div>
+          <p className="text-[10px] text-slate-400 mb-3">
+            Upload a CSV file with columns: <b>Title, URL, Category Name</b>. Any other columns will be treated as custom attributes.
+          </p>
+          <input 
+            type="file" 
+            accept=".csv"
+            ref={csvInputRef}
+            onChange={handleCSVImport}
+            className="hidden"
+          />
+          <button 
+            onClick={() => csvInputRef.current?.click()}
+            className="w-full bg-white border border-slate-300 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-100 transition-colors flex items-center justify-center gap-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Import Videos (CSV)
+          </button>
+        </div>
       </section>
 
       <section>

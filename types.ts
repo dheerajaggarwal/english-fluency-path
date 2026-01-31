@@ -8,6 +8,7 @@ export interface Video {
   youtubeId: string;
   title: string;
   thumbnailUrl: string;
+  customAttributes?: Record<string, string>;
 }
 
 export interface AudioEntry {
