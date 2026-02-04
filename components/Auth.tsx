@@ -66,7 +66,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
               <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zm-4 0H9v2h2V9z" clipRule="evenodd" />
             </svg>
           </div>
-          <h1 className="text-2xl font-black text-slate-800">English Fluency Tracker</h1>
+          <h1 className="text-2xl font-black text-slate-800">FluencyPath</h1>
           <p className="text-slate-400 text-sm mt-2">
             {isLogin ? 'Welcome back! Ready to practice?' : 'Start your journey to fluency today.'}
           </p>

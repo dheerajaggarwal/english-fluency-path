@@ -25,7 +25,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, onLogout, isAdmin }) =
               </svg>
             </div>
             <h1 className="text-xl font-black bg-gradient-to-r from-red-600 to-rose-500 bg-clip-text text-transparent">
-              Fluency Tracker
+              FluencyPath
             </h1>
           </div>
           

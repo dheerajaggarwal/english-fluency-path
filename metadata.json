@@ -1,5 +1,6 @@
 {
-  "name": "English Fluency Tracker",
+  "name": "FluencyPath",
+  "short_name": "FluencyPath",
   "description": "A mobile-first tool to track and improve English fluency through curated videos, audio recordings, and writing practice with AI feedback.",
   "requestFramePermissions": []
 }
