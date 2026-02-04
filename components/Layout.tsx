@@ -1,11 +1,9 @@
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { View } from '../types';
 
 interface LayoutProps {
   children: React.ReactNode;
-  activeView?: View; // Optional now, or derived from location
   onLogout: () => void;
   isAdmin: boolean;
 }
@@ -56,39 +54,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, onLogout, isAdmin }) =
       <main className="flex-1 container mx-auto px-4 md:px-8 max-w-6xl">
         {children}
       </main>
-
-      <nav className="bg-white/80 backdrop-blur-md border-t px-6 py-4 flex justify-around items-center sticky bottom-0 z-40">
-        <div className="container mx-auto flex justify-around max-w-lg">
-          <button 
-            onClick={() => navigate('/')}
-            className="flex flex-col items-center gap-1 transition-colors text-slate-400 hover:text-slate-600"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-            <span className="text-[10px] font-bold uppercase tracking-wider">Dashboard</span>
-          </button>
-
-          <div 
-            className="w-14 h-14 -mt-10 bg-gradient-to-br from-rose-500 to-red-600 rounded-full flex items-center justify-center text-white shadow-xl border-4 border-slate-50 cursor-pointer hover:scale-105 transition-transform active:scale-95" 
-            onClick={() => navigate('/')}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            </svg>
-          </div>
-
-          <button 
-            onClick={() => navigate('/admin')}
-            className="flex flex-col items-center gap-1 transition-colors text-slate-400 hover:text-slate-600"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            <span className="text-[10px] font-bold uppercase tracking-wider">Manage</span>
-          </button>
-        </div>
-      </nav>
     </div>
   );
 };

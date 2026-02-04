@@ -4,7 +4,7 @@
       {
         "id": "detrgtk2l",
         "name": "Listening",
-        "type": "video",
+        "type": "listening",
         "description": "Improve your listening skills with curated videos.",
         "videoIds": [
           "2tvd0fm9z",
@@ -18,7 +18,7 @@
       {
         "id": "abs3e8atq",
         "name": "Shadowing",
-        "type": "video",
+        "type": "listening",
         "description": "Practice speaking by shadowing native speakers.",
         "videoIds": [
           "86jp59x8a"
@@ -28,7 +28,7 @@
       {
         "id": "p3o855ueh",
         "name": "Voice Diary",
-        "type": "audio",
+        "type": "speaking",
         "description": "Practice speaking and improve your pronunciation daily.",
         "videoIds": [],
         "icon": "microphone"

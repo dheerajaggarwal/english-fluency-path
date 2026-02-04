@@ -1,0 +1,130 @@
+{
+  "content": {
+    "categories": [
+      {
+        "id": "list-001",
+        "name": "General Listening",
+        "type": "listening",
+        "description": "Daily conversations and news to improve your ear.",
+        "videoIds": ["v-001", "v-002", "v-003", "v-004"],
+        "icon": "headphones"
+      },
+      {
+        "id": "list-002",
+        "name": "Business English",
+        "type": "listening",
+        "description": "Master professional communication and meetings.",
+        "videoIds": ["v-005", "v-006"],
+        "icon": "briefcase"
+      },
+      {
+        "id": "speak-001",
+        "name": "Pronunciation Lab",
+        "type": "speaking",
+        "description": "Practice your accent and clarity daily.",
+        "videoIds": [],
+        "icon": "microphone"
+      },
+      {
+        "id": "write-001",
+        "name": "Creative Writing",
+        "type": "write",
+        "description": "Express yourself through stories and reflections.",
+        "videoIds": [],
+        "icon": "book"
+      }
+    ],
+    "videos": [
+      {
+        "id": "v-001",
+        "title": "British vs American English Vocabulary",
+        "youtubeUrl": "https://www.youtube.com/watch?v=2nAnT3PASak",
+        "youtubeId": "2nAnT3PASak",
+        "thumbnailUrl": "https://img.youtube.com/vi/2nAnT3PASak/hqdefault.jpg",
+        "subcategory": "Vocabulary",
+        "customAttributes": { "Level": "B1", "Accent": "British" }
+      },
+      {
+        "id": "v-002",
+        "title": "Daily English Conversation Practice",
+        "youtubeUrl": "https://www.youtube.com/watch?v=EDaaP8vAdTo",
+        "youtubeId": "EDaaP8vAdTo",
+        "thumbnailUrl": "https://img.youtube.com/vi/EDaaP8vAdTo/hqdefault.jpg",
+        "subcategory": "Daily Life",
+        "customAttributes": { "Level": "A2", "Accent": "American" }
+      },
+      {
+        "id": "v-003",
+        "title": "Advanced English Listening - The Future of AI",
+        "youtubeUrl": "https://www.youtube.com/watch?v=5dgP0Z9A_Og",
+        "youtubeId": "5dgP0Z9A_Og",
+        "thumbnailUrl": "https://img.youtube.com/vi/5dgP0Z9A_Og/hqdefault.jpg",
+        "subcategory": "Technology",
+        "customAttributes": { "Level": "C1", "Topic": "AI" }
+      },
+      {
+        "id": "v-004",
+        "title": "English Listening through News",
+        "youtubeUrl": "https://www.youtube.com/watch?v=gF6Lp9_vOfU",
+        "youtubeId": "gF6Lp9_vOfU",
+        "thumbnailUrl": "https://img.youtube.com/vi/gF6Lp9_vOfU/hqdefault.jpg",
+        "subcategory": "News",
+        "customAttributes": { "Level": "B2", "Accent": "Global" }
+      },
+      {
+        "id": "v-005",
+        "title": "How to Lead a Successful Meeting",
+        "youtubeUrl": "https://www.youtube.com/watch?v=fE_S8a4X_Ds",
+        "youtubeId": "fE_S8a4X_Ds",
+        "thumbnailUrl": "https://img.youtube.com/vi/fE_S8a4X_Ds/hqdefault.jpg",
+        "subcategory": "Meetings",
+        "customAttributes": { "Level": "B2", "Role": "Manager" }
+      },
+      {
+        "id": "v-006",
+        "title": "Email Etiquette in English",
+        "youtubeUrl": "https://www.youtube.com/watch?v=2nAnT3PASak",
+        "youtubeId": "2nAnT3PASak",
+        "thumbnailUrl": "https://img.youtube.com/vi/2nAnT3PASak/hqdefault.jpg",
+        "subcategory": "Writing",
+        "customAttributes": { "Level": "B1", "Skill": "Communication" }
+      }
+    ]
+  },
+  "users": {
+    "demo_user": {
+      "role": "user",
+      "activeCategoryIds": ["list-001", "list-002", "speak-001", "write-001"],
+      "dailyCompletions": ["2026-01-28", "2026-01-29", "2026-01-30"],
+      "categoryProgress": {
+        "list-001": {
+          "streakCount": 5,
+          "lastWatchedDate": "2026-01-30T10:00:00.000Z",
+          "completedVideoIds": ["v-001"],
+          "audioIds": [],
+          "writeIds": []
+        }
+      },
+      "audioEntries": [
+        {
+          "id": "a-001",
+          "title": "Introducing myself",
+          "timestamp": "2026-01-29T15:00:00.000Z",
+          "url": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+          "proficiencyLevel": "B1",
+          "feedback": "## Current Level Assessment\n**Proficiency Level: B1**\n\nOverall impression: Good clarity, but you should work on your intonation."
+        }
+      ],
+      "writeEntries": [
+        {
+          "id": "w-001",
+          "title": "My Goals for 2026",
+          "timestamp": "2026-01-30T09:00:00.000Z",
+          "content": "This year I want to become fluent in English. I will practice every day using this app.",
+          "proficiencyLevel": "B2",
+          "feedback": "## Current Level Assessment\n**Proficiency Level: B2**\n\nOverall impression: Excellent use of future tenses!"
+        }
+      ]
+    }
+  }
+}

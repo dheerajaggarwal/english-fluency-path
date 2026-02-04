@@ -37,7 +37,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ categories, videos, 
 
   const getCountLabel = (category: Category) => {
     switch (category.type) {
-      case 'audio': return `${category.audioIds?.length || 0} Recordings`;
+      case 'speaking': return `${category.audioIds?.length || 0} Recordings`;
       case 'write': return `${category.writeIds?.length || 0} Entries`;
       default: return `${category.videoIds?.length || 0} Videos`;
     }
@@ -95,7 +95,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ categories, videos, 
                 )}
                 <div className="flex items-center gap-3">
                   <span 
-                    title={`Total number of available ${category.type === 'video' ? 'videos' : category.type === 'audio' ? 'recordings' : 'entries'} in this path`}
+                    title={`Total number of available ${category.type === 'listening' ? 'videos' : category.type === 'speaking' ? 'recordings' : 'entries'} in this path`}
                     className={`text-xs font-bold ${completed ? 'text-rose-400' : 'text-slate-400'}`}
                   >
                     {getCountLabel(category)}

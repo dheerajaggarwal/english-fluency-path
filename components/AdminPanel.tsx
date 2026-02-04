@@ -9,8 +9,8 @@ interface AdminPanelProps {
   onAddCategory: (name: string, description: string, type: CategoryType, icon: string) => void;
   onDeleteCategory: (id: string) => void;
   onUpdateCategory: (id: string, newName: string, newDescription: string, newIcon: string) => void;
-  onAddVideo: (title: string, url: string, categoryId: string, customAttributes?: Record<string, string>) => void;
-  onAddVideos: (videos: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[]) => void;
+  onAddVideo: (title: string, url: string, categoryId: string, customAttributes?: Record<string, string>, subcategory?: string) => void;
+  onAddVideos: (videos: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string>; subcategory?: string }[]) => void;
   onDeleteVideo: (id: string) => void;
   onUpdateVideoTitle: (id: string, newTitle: string) => void;
   onResetData: () => void;
@@ -22,10 +22,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 }) => {
   const [newCatName, setNewCatName] = useState('');
   const [newCatDescription, setNewCatDescription] = useState('');
-  const [newCatType, setNewCatType] = useState<CategoryType>('video');
+  const [newCatType, setNewCatType] = useState<CategoryType>('listening');
   const [newCatIcon, setNewCatIcon] = useState('star'); // Default icon
   const [newVidTitle, setNewVidTitle] = useState('');
   const [newVidUrl, setNewVidUrl] = useState('');
+  const [newVidSubcategory, setNewVidSubcategory] = useState('');
   const [selectedCatId, setSelectedCatId] = useState(categories[0]?.id || '');
   const [customAttributes, setCustomAttributes] = useState<{key: string, value: string}[]>([{key: '', value: ''}]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,9 +80,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     });
 
-    onAddVideo(newVidTitle, newVidUrl, selectedCatId, Object.keys(attrs).length > 0 ? attrs : undefined);
+    onAddVideo(
+      newVidTitle, 
+      newVidUrl, 
+      selectedCatId, 
+      Object.keys(attrs).length > 0 ? attrs : undefined,
+      newVidSubcategory.trim() || undefined
+    );
+    
     setNewVidTitle('');
     setNewVidUrl('');
+    setNewVidSubcategory('');
     setCustomAttributes([{key: '', value: ''}]);
   };
 
@@ -117,28 +126,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
 
       // Parse Headers
-      // Expected: Title, URL, Category Name, [Attribute1], [Attribute2]...
       const headers = lines[0].split(',').map(h => h.trim());
       const titleIndex = headers.findIndex(h => h.toLowerCase().includes('title'));
       const urlIndex = headers.findIndex(h => h.toLowerCase().includes('url'));
       const catIndex = headers.findIndex(h => h.toLowerCase().includes('category'));
+      const subcatIndex = headers.findIndex(h => h.toLowerCase().includes('subcategory'));
 
       if (titleIndex === -1 || urlIndex === -1 || catIndex === -1) {
         alert("Missing required columns: Title, URL, Category Name");
         return;
       }
 
-      const videosToAdd: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[] = [];
+      const videosToAdd: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string>; subcategory?: string }[] = [];
       const missingCategories: Set<string> = new Set();
 
       for (let i = 1; i < lines.length; i++) {
-        // Simple CSV split (handling quotes is complex, doing basic split for now as per constraints)
-        // If users have commas in titles, this breaks. 
-        // We will assume standard simple CSV or advise user. 
-        // A better approach without lib is regex but let's try basic split first or regex.
-        // Regex for CSV split handling quotes:
         const row = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
-        // Fallback for simple comma split if regex fails or complicates
         const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
         
         if (values.length < 3) continue;
@@ -146,6 +149,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         const title = values[titleIndex];
         const url = values[urlIndex];
         const catName = values[catIndex];
+        const subcategory = subcatIndex !== -1 ? values[subcatIndex] : undefined;
 
         // Find Category ID
         const category = categories.find(c => c.name.toLowerCase() === catName.toLowerCase());
@@ -157,7 +161,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         // Extract Attributes
         const attrs: Record<string, string> = {};
         headers.forEach((header, index) => {
-          if (index !== titleIndex && index !== urlIndex && index !== catIndex && values[index]) {
+          if (index !== titleIndex && index !== urlIndex && index !== catIndex && index !== subcatIndex && values[index]) {
             attrs[header] = values[index];
           }
         });
@@ -167,7 +171,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             title,
             url,
             categoryId: category.id,
-            customAttributes: Object.keys(attrs).length > 0 ? attrs : undefined
+            customAttributes: Object.keys(attrs).length > 0 ? attrs : undefined,
+            subcategory
           });
         }
       }
@@ -301,9 +306,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onChange={(e) => setNewCatType(e.target.value as CategoryType)}
               className="px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 text-sm bg-white"
             >
-              <option value="video">Video</option>
-              <option value="audio">Audio</option>
-              <option value="write">Write</option>
+              <option value="listening">Listening (Video)</option>
+              <option value="speaking">Speaking (Audio)</option>
+              <option value="write">Writing</option>
             </select>
             <button 
               type="submit"
@@ -434,6 +439,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             ))}
           </select>
 
+          <input 
+            type="text" 
+            value={newVidSubcategory}
+            onChange={(e) => setNewVidSubcategory(e.target.value)}
+            placeholder="Subcategory (optional)"
+            className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 text-sm"
+          />
+
           {/* Custom Attributes Section */}
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Custom Attributes (Optional)</label>
@@ -515,54 +528,77 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">All Videos</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {videos.map(vid => (
-            <div key={vid.id} className="bg-white rounded-xl overflow-hidden border border-slate-100 relative group flex flex-col shadow-sm">
-              <div className="relative aspect-video">
-                <img src={vid.thumbnailUrl} alt={vid.title} className="w-full h-full object-cover" />
-                <button 
-                  onClick={() => onDeleteVideo(vid.id)}
-                  className="absolute top-1 right-1 bg-white/90 p-1.5 rounded-full text-red-500 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                  </svg>
-                </button>
-              </div>
-              <div className="p-2 flex-1 flex flex-col justify-between">
-                {editingVideoId === vid.id ? (
-                  <div className="space-y-1">
-                    <input 
-                      autoFocus
-                      type="text"
-                      value={editingTitle}
-                      onChange={(e) => setEditingTitle(e.target.value)}
-                      className="w-full text-[10px] border border-slate-200 p-1 rounded focus:outline-none focus:ring-1 focus:ring-rose-500"
-                    />
-                    <div className="flex justify-end gap-1">
-                       <button onClick={cancelEditing} className="text-[9px] text-slate-400">Cancel</button>
-                       <button onClick={() => saveEdit(vid.id)} className="text-[9px] text-rose-500 font-bold">Save</button>
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
+            <span className="w-2 h-8 bg-amber-500 rounded-full"></span>
+            All Videos
+          </h2>
+          <span className="text-xs font-bold text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
+            {videos.length} Videos Total
+          </span>
+        </div>
+        
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {videos.map(vid => {
+            const category = categories.find(c => c.videoIds.includes(vid.id));
+            return (
+              <div key={vid.id} className="group bg-white rounded-2xl overflow-hidden border border-slate-100 transition-all hover:shadow-xl hover:border-slate-200">
+                <div className="relative aspect-video overflow-hidden">
+                  <img src={vid.thumbnailUrl} alt={vid.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  
+                  <button 
+                    onClick={() => onDeleteVideo(vid.id)}
+                    className="absolute top-2 right-2 bg-white text-red-500 p-2 rounded-xl shadow-lg transform translate-y-[-10px] opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all hover:bg-red-50 hover:text-red-600"
+                    title="Delete Video"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+
+                  {category && (
+                    <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-md">
+                      {category.name}
                     </div>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-start gap-1">
-                    <p className="text-[10px] font-bold text-slate-700 line-clamp-2 leading-tight flex-1">
-                      {vid.title}
-                    </p>
-                    <button 
-                      onClick={() => startEditing(vid)}
-                      className="text-slate-300 hover:text-slate-500 transition-colors"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                      </svg>
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
+                
+                <div className="p-4">
+                  {editingVideoId === vid.id ? (
+                    <div className="space-y-3">
+                      <input 
+                        autoFocus
+                        type="text"
+                        value={editingTitle}
+                        onChange={(e) => setEditingTitle(e.target.value)}
+                        className="w-full text-sm font-medium border border-slate-200 p-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                      />
+                      <div className="flex justify-end gap-2">
+                         <button onClick={cancelEditing} className="text-xs font-bold text-slate-400 hover:text-slate-600">Cancel</button>
+                         <button onClick={() => saveEdit(vid.id)} className="text-xs font-black text-rose-500 hover:text-rose-600 px-3 py-1 bg-rose-50 rounded-lg">Save Changes</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex justify-between items-start gap-3">
+                      <h3 className="text-sm font-bold text-slate-800 leading-snug line-clamp-2 flex-1">
+                        {vid.title}
+                      </h3>
+                      <button 
+                        onClick={() => startEditing(vid)}
+                        className="text-slate-300 hover:text-rose-500 transition-colors p-1"
+                        title="Edit Title"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

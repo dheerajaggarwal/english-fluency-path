@@ -5,6 +5,7 @@ import { View, Category, Video, CategoryType, UserData, ContentState } from './t
 import { Layout } from './components/Layout';
 import { CategoryGrid } from './components/CategoryGrid';
 import { MotivationSection } from './components/MotivationSection';
+import { ProficiencyBadge } from './components/ProficiencyBadge';
 import { VideoList } from './components/VideoList';
 import { PlayerView } from './components/PlayerView';
 import { AdminPanel } from './components/AdminPanel';
@@ -113,17 +114,31 @@ const AppContent = () => {
     return () => clearTimeout(timeoutId);
   }, [userData, user]);
 
+  // Sync role from userData (server source of truth) to user session
+  useEffect(() => {
+    if (userData && user && userData.role !== user.role) {
+      console.log(`Syncing user role from ${user.role} to ${userData.role}`);
+      const updatedUser = { ...user, role: userData.role };
+      setUser(updatedUser);
+      localStorage.setItem('fluency_user', JSON.stringify(updatedUser));
+    }
+  }, [userData, user]);
+
   // Admin Only: Save Content
   const saveContent = async (newContent: ContentState) => {
     if (user?.role !== 'admin') return;
     try {
-      await fetch(`${API_BASE}/content`, {
+      const response = await fetch(`${API_BASE}/content`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user.id, content: newContent }),
       });
+      if (!response.ok) throw new Error("Failed to save global content");
       setContent(newContent);
-    } catch (err) { alert("Failed to save global content"); }
+    } catch (err) { 
+      console.error(err);
+      throw err; 
+    }
   };
 
   // --- Handlers (State Updaters) ---
@@ -202,14 +217,16 @@ const AppContent = () => {
     }) : null);
   };
 
-  const handleSaveAudio = (catId: string, blob: Blob, duration: number) => {
+  const handleSaveAudio = (catId: string, blob: Blob, duration: number, title: string, imageUrl?: string) => {
     const reader = new FileReader();
     reader.readAsDataURL(blob);
     reader.onloadend = () => {
       const newEntry = {
         id: Math.random().toString(36).substr(2, 9),
+        title,
         timestamp: new Date().toISOString(),
-        url: reader.result as string
+        url: reader.result as string,
+        imageUrl
       };
       
       setUserData(prev => {
@@ -267,10 +284,10 @@ const AppContent = () => {
     };
   };
 
-  const handleSaveWriting = (catId: string, title: string, content: string) => {
+  const handleSaveWriting = (catId: string, title: string, content: string, imageUrl?: string) => {
     const newEntry = {
       id: Math.random().toString(36).substr(2, 9),
-      title, content, timestamp: new Date().toISOString()
+      title, content, imageUrl, timestamp: new Date().toISOString()
     };
 
           setUserData(prev => {
@@ -342,21 +359,21 @@ const AppContent = () => {
 
   // Feedback Handlers
   const handleGetAudioFeedback = async (id: string, url: string) => {
-    const feedback = await getAudioFeedback(url);
-    if(feedback && userData) {
+    const result = await getAudioFeedback(url);
+    if(result && userData) {
       setUserData({
         ...userData,
-        audioEntries: userData.audioEntries.map(e => e.id === id ? { ...e, feedback } : e)
+        audioEntries: userData.audioEntries.map(e => e.id === id ? { ...e, feedback: result.feedback, proficiencyLevel: result.level as any } : e)
       });
     }
   };
 
   const handleGetWritingFeedback = async (id: string, title: string, content: string) => {
-    const feedback = await getWritingFeedback(title, content);
-    if(feedback && userData) {
+    const result = await getWritingFeedback(title, content);
+    if(result && userData) {
       setUserData({
         ...userData,
-        writeEntries: userData.writeEntries.map(e => e.id === id ? { ...e, feedback } : e)
+        writeEntries: userData.writeEntries.map(e => e.id === id ? { ...e, feedback: result.feedback, proficiencyLevel: result.level as any } : e)
       });
     }
   };
@@ -398,7 +415,7 @@ const AppContent = () => {
     saveContent({ categories: updatedCats, videos: [...content.videos, newVid] });
   };
 
-  const handleAddVideos = (videosToAdd: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[]) => {
+  const handleAddVideos = async (videosToAdd: { title: string; url: string; categoryId: string; customAttributes?: Record<string, string> }[]) => {
     const newVideos: Video[] = [];
     const categoryUpdates: Record<string, string[]> = {}; // catId -> videoIds
 
@@ -434,8 +451,12 @@ const AppContent = () => {
       return c;
     });
 
-    saveContent({ categories: updatedCats, videos: [...content.videos, ...newVideos] });
-    alert(`Successfully imported ${newVideos.length} videos.`);
+    try {
+      await saveContent({ categories: updatedCats, videos: [...content.videos, ...newVideos] });
+      alert(`Successfully imported ${newVideos.length} videos.`);
+    } catch (e) {
+      alert("Failed to save imported videos.");
+    }
   };
 
   const handleDeleteVideo = (id: string) => {
@@ -458,10 +479,14 @@ const AppContent = () => {
     }
   };
   
-  const handleImportData = (data: AppState) => { 
+  const handleImportData = async (data: AppState) => { 
     if (data.content) {
-      saveContent(data.content);
-      alert("Global Content Imported!");
+      try {
+        await saveContent(data.content);
+        alert("Global Content Imported!");
+      } catch (e) {
+        alert("Failed to import global content. Please try again.");
+      }
     } else {
       alert("Invalid file format.");
     }
@@ -484,11 +509,19 @@ const AppContent = () => {
 
     return (
       <div className="pb-20">
-        <div className="pt-8 mb-8">
-          <h2 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter leading-none mb-4">
-            Fluency Goals
-          </h2>
-          <p className="text-slate-400 text-lg">Practice daily. Level up your English.</p>
+        <div className="pt-8 mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <h2 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter leading-none mb-4">
+              Fluency Goals
+            </h2>
+            <p className="text-slate-400 text-lg">Practice daily. Level up your English.</p>
+          </div>
+          
+          {userData && (
+            <div className="w-full md:w-auto md:min-w-[300px]">
+               <ProficiencyBadge userData={userData} />
+            </div>
+          )}
         </div>
         
         <StreakStrip completedDates={userData?.dailyCompletions || []} />
@@ -554,41 +587,41 @@ const AppContent = () => {
     const cat = categoriesWithProgress.find(c => c.id === id);
     if (!cat) return <Navigate to="/" />;
 
+    const isActive = !!userData?.activeCategoryIds.includes(cat.id);
+
     return (
       <>
-        <div className="mb-4 flex justify-end">
-            {userData?.activeCategoryIds.includes(cat.id) ? (
-              <button onClick={() => handleToggleGoal(cat.id)} className="text-xs text-red-400 underline">Remove from Goals</button>
-            ) : (
-              <button onClick={() => handleToggleGoal(cat.id)} className="text-xs text-green-600 font-bold">+ Add to Goals</button>
-            )}
-        </div>
-
-        {cat.type === 'video' && (
+        {cat.type === 'listening' && (
           <VideoList 
             category={cat} 
             allVideos={content.videos} 
             onSelectVideo={(v) => navigate(`/player/${cat.id}/${v.id}`)} 
             onBack={() => navigate('/')} 
+            onToggleGoal={() => handleToggleGoal(cat.id)}
+            isActive={isActive}
           />
         )}
-        {cat.type === 'audio' && (
+        {cat.type === 'speaking' && (
           <AudioRecorder 
             category={cat} 
             entries={(userData?.audioEntries || []).filter(e => cat.audioIds?.includes(e.id))} 
-            onSave={(blob, duration) => handleSaveAudio(cat.id, blob, duration)} 
+            onSave={(blob, duration, title, imageUrl) => handleSaveAudio(cat.id, blob, duration, title, imageUrl)} 
             onDelete={(id) => { /* Implement delete */ }}
             onGetFeedback={handleGetAudioFeedback}
             onBack={() => navigate('/')} 
+            onToggleGoal={() => handleToggleGoal(cat.id)}
+            isActive={isActive}
           />
         )}
         {cat.type === 'write' && (
           <WritingForm 
             category={cat} 
             entries={(userData?.writeEntries || []).filter(e => cat.writeIds?.includes(e.id))} 
-            onSave={(title, content) => handleSaveWriting(cat.id, title, content)} 
+            onSave={(title, content, imageUrl) => handleSaveWriting(cat.id, title, content, imageUrl)} 
             onGetFeedback={handleGetWritingFeedback}
             onBack={() => navigate('/')} 
+            onToggleGoal={() => handleToggleGoal(cat.id)}
+            isActive={isActive}
           />
         )}
       </>
@@ -630,17 +663,18 @@ const AppContent = () => {
   }
 
   return (
-    <Routes>
+    <>
+      <Routes>
       <Route path="/login" element={!user ? <Auth onLogin={handleLogin} /> : <Navigate to="/" />} />
       
       <Route path="/" element={
-        <Layout activeView="home" onNavigate={(v) => v === 'admin' ? navigate('/admin') : navigate('/')} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+        <Layout onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
           <HomeRoute />
         </Layout>
       } />
 
       <Route path="/admin" element={
-        <Layout activeView="admin" onNavigate={(v) => v === 'home' ? navigate('/') : null} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+        <Layout onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
           {user?.role === 'admin' ? (
             <AdminPanel 
               categories={content.categories} videos={content.videos}
@@ -658,20 +692,20 @@ const AppContent = () => {
       } />
 
       <Route path="/category/:id" element={
-        <Layout activeView="category" onNavigate={() => navigate('/')} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+        <Layout onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
           <CategoryDetailRoute />
         </Layout>
       } />
 
       <Route path="/player/:categoryId/:videoId" element={
-        <Layout activeView="player" onNavigate={() => navigate('/')} onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
+        <Layout onLogout={handleLogout} isAdmin={user?.role === 'admin'}>
           <PlayerRoute />
         </Layout>
       } />
-    </Routes>
-  );
-};
-
+          </Routes>
+        </>
+      );
+    };
 const App = () => (
   <BrowserRouter>
     <AppContent />

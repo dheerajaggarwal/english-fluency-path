@@ -1,5 +1,5 @@
 
-export type CategoryType = 'video' | 'audio' | 'write';
+export type CategoryType = 'listening' | 'speaking' | 'write';
 export type UserRole = 'admin' | 'user';
 
 export interface Video {
@@ -8,14 +8,20 @@ export interface Video {
   youtubeId: string;
   title: string;
   thumbnailUrl: string;
+  subcategory?: string;
   customAttributes?: Record<string, string>;
 }
 
+export type CEFRLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
 export interface AudioEntry {
   id: string;
+  title: string;
   timestamp: string;
   url: string; 
   feedback?: string;
+  imageUrl?: string;
+  proficiencyLevel?: CEFRLevel;
 }
 
 export interface WriteEntry {
@@ -24,6 +30,8 @@ export interface WriteEntry {
   content: string;
   timestamp: string;
   feedback?: string;
+  imageUrl?: string;
+  proficiencyLevel?: CEFRLevel;
 }
 
 // Global Content (Managed by Admin)

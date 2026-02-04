@@ -6,9 +6,11 @@ interface VideoListProps {
   allVideos: Video[];
   onSelectVideo: (video: Video) => void;
   onBack: () => void;
+  onToggleGoal: () => void;
+  isActive: boolean;
 }
 
-export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSelectVideo, onBack }) => {
+export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSelectVideo, onBack, onToggleGoal, isActive }) => {
   const categoryVideos = allVideos.filter(v => category.videoIds.includes(v.id));
   const completedIds = category.completedVideoIds || [];
   
@@ -18,11 +20,19 @@ export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSel
 
   // Derive available attributes from videos in this category
   const availableAttributes = Array.from(new Set(categoryVideos.flatMap(v => Object.keys(v.customAttributes || {}))));
+  
+  if (categoryVideos.some(v => v.subcategory)) {
+    availableAttributes.unshift('Subcategory');
+  }
 
   // Filter logic
   let displayedVideos = categoryVideos;
   if (groupBy && selectedGroupValue) {
-    displayedVideos = categoryVideos.filter(v => v.customAttributes?.[groupBy] === selectedGroupValue);
+    if (groupBy === 'Subcategory') {
+      displayedVideos = categoryVideos.filter(v => v.subcategory === selectedGroupValue);
+    } else {
+      displayedVideos = categoryVideos.filter(v => v.customAttributes?.[groupBy] === selectedGroupValue);
+    }
   }
 
   // Next video logic (based on filtered list if grouping is active, or global list?)
@@ -30,7 +40,11 @@ export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSel
   const nextVideo = displayedVideos.find(v => !completedIds.includes(v.id));
 
   const uniqueGroupValues = groupBy 
-    ? Array.from(new Set(categoryVideos.map(v => v.customAttributes?.[groupBy]).filter(Boolean) as string[])).sort()
+    ? Array.from(new Set(
+        groupBy === 'Subcategory' 
+          ? categoryVideos.map(v => v.subcategory).filter(Boolean) as string[]
+          : categoryVideos.map(v => v.customAttributes?.[groupBy]).filter(Boolean) as string[]
+      )).sort()
     : [];
 
   const handleGroupSelect = (attr: string) => {
@@ -44,16 +58,26 @@ export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSel
 
   return (
     <div className="px-6 py-6 animate-in slide-in-from-right duration-300">
-      <div className="flex justify-between items-start mb-6">
-        <button 
-          onClick={onBack}
-          className="flex items-center gap-1 text-rose-500 font-bold text-sm"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
-          </svg>
-          Back to Dashboard
-        </button>
+      <div className="flex justify-between items-center mb-6">
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={onBack}
+            className="flex items-center gap-1 text-rose-500 font-bold text-sm"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to Dashboard
+          </button>
+          
+          <div className="h-4 w-px bg-slate-200" />
+          
+          {isActive ? (
+            <button onClick={onToggleGoal} className="text-xs text-red-400 underline hover:text-red-500 transition-colors">Remove from Goals</button>
+          ) : (
+            <button onClick={onToggleGoal} className="text-xs text-green-600 font-bold hover:text-green-700 transition-colors">+ Add to Goals</button>
+          )}
+        </div>
 
         {/* Group By Dropdown */}
         {availableAttributes.length > 0 && (
@@ -166,55 +190,62 @@ export const VideoList: React.FC<VideoListProps> = ({ category, allVideos, onSel
             <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">
               {groupBy ? `All ${selectedGroupValue} Videos` : "All Videos"}
             </h3>
-            {displayedVideos.map((video) => (
-              <button
-                key={video.id}
-                onClick={() => onSelectVideo(video)}
-                className={`w-full flex gap-4 p-3 rounded-2xl border transition-transform text-left ${
-                  nextVideo?.id === video.id ? 'bg-slate-50 border-rose-200 ring-1 ring-rose-100' : 'bg-white border-slate-100 shadow-sm active:scale-[0.98]'
-                }`}
-              >
-                <div className="w-24 shrink-0 aspect-video rounded-lg overflow-hidden bg-slate-200 relative">
-                  <img src={video.thumbnailUrl} alt={video.title} className={`w-full h-full object-cover ${category.completedVideoIds?.includes(video.id) ? 'grayscale' : ''}`} />
-                  {category.completedVideoIds?.includes(video.id) && (
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-white" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-col justify-center overflow-hidden flex-1">
-                  <h4 className="font-bold text-slate-800 text-sm line-clamp-2 leading-tight">
-                    {video.title}
-                  </h4>
-                  <div className="flex items-center gap-2 mt-1">
-                     {category.completedVideoIds?.includes(video.id) ? (
-                    <span className="text-xs text-green-500 font-bold flex items-center gap-1">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                      </svg>
-                      Watched
-                    </span>
-                  ) : (
-                    <span className="text-xs text-rose-500 font-medium flex items-center gap-1">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-                      </svg>
-                      Watch Now
-                    </span>
-                  )}
-                  {/* Show attribute tag if grouping is active or even if not */}
-                  {groupBy && video.customAttributes?.[groupBy] && (
-                     <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">
-                       {video.customAttributes[groupBy]}
-                     </span>
-                  )}
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {displayedVideos.map((video) => (
+                <button
+                  key={video.id}
+                  onClick={() => onSelectVideo(video)}
+                  className={`group bg-white rounded-2xl overflow-hidden border transition-all hover:shadow-xl text-left flex flex-col ${
+                    nextVideo?.id === video.id ? 'border-rose-200 ring-2 ring-rose-100 shadow-lg shadow-rose-100' : 'border-slate-100 shadow-sm hover:border-slate-200'
+                  }`}
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+                    <img src={video.thumbnailUrl} alt={video.title} className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${category.completedVideoIds?.includes(video.id) ? 'grayscale contrast-50' : ''}`} />
+                    
+                    <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors" />
+
+                    {category.completedVideoIds?.includes(video.id) && (
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-[1px]">
+                        <div className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-lg transform translate-y-2 opacity-90">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                          </svg>
+                          Completed
+                        </div>
+                      </div>
+                    )}
+                    
+                    {!category.completedVideoIds?.includes(video.id) && (
+                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="w-12 h-12 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-xl transform scale-75 group-hover:scale-100 transition-transform">
+                             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-rose-600 ml-1" viewBox="0 0 20 20" fill="currentColor">
+                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
+                             </svg>
+                          </div>
+                       </div>
+                    )}
+
+                    {groupBy && video.customAttributes?.[groupBy] && (
+                       <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold px-2 py-1 rounded-md">
+                         {video.customAttributes[groupBy]}
+                       </div>
+                    )}
                   </div>
-                 
-                </div>
-              </button>
-            ))}
+                  
+                  <div className="p-4 flex flex-col flex-1">
+                    <h4 className="font-bold text-slate-800 text-sm leading-snug line-clamp-2 mb-2 group-hover:text-rose-600 transition-colors">
+                      {video.title}
+                    </h4>
+                    
+                    {/* Placeholder for future metadata like duration or channel if available */}
+                    <div className="mt-auto flex items-center gap-2">
+                       {/* You can add more badges here if needed */}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
 
             {displayedVideos.length === 0 && (
               <div className="py-20 text-center">

@@ -60,6 +60,11 @@ Rewritten Example
 Original: "[their sentences]"
 Improved Version: "[rewritten sentences]"
 Key Changes: [Explain what was improved and why]
+Sample Image Description (If Applicable)
+[If the user's writing is a description of an image or scene, provide a model paragraph here.
+Re-imagine their description as if written by a proficient speaker (C1 level).
+Use vivid imagery, precise adjectives, and smooth transitions to paint a clear mental picture based on the details they provided.
+If the submission is NOT a visual description, omit this section.]
 Encouragement & Next Steps
 [End with motivational feedback and a clear next step for tomorrow's writing practice]
 Guidelines for Feedback
