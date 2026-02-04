@@ -2,10 +2,32 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const { GoogleGenAI } = require("@google/genai");
 const { db: firestore } = require('../services/firebase');
 
 const app = express();
 const DB_FILE = path.join(__dirname, '..', 'db.json');
+
+// Initialize Gemini (Server-Side)
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+// --- HELPER FUNCTIONS ---
+const hashPassword = (password) => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+};
+
+const verifyPassword = (password, storedPassword) => {
+  // Legacy plain text check
+  if (!storedPassword.includes(':')) {
+    return password === storedPassword;
+  }
+  const [salt, key] = storedPassword.split(':');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return key === hash;
+};
 
 app.use(cors({
   origin: '*',
@@ -178,12 +200,16 @@ app.post('/api/signup', async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) return res.status(400).json({ error: "Required fields missing" });
 
+  if (password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters long." });
+  if (!/\d/.test(password)) return res.status(400).json({ error: "Password must contain at least one number." });
+
   try {
     const existing = await getCredentials(username);
     if (existing) return res.status(400).json({ error: "User already exists" });
 
     const userId = Math.random().toString(36).substr(2, 9);
-    await saveCredentials(username, password, userId);
+    const hashedPassword = hashPassword(password);
+    await saveCredentials(username, hashedPassword, userId);
     await saveUser(userId, createInitialUserData('user'));
 
     res.json({ success: true, userId, username, role: 'user' });
@@ -197,7 +223,15 @@ app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
   try {
     const creds = await getCredentials(username);
-    if (creds && creds.password === password) {
+    if (creds && verifyPassword(password, creds.password)) {
+      
+      // Auto-migrate legacy passwords to hash on successful login
+      if (!creds.password.includes(':')) {
+        const newHash = hashPassword(password);
+        await saveCredentials(username, newHash, creds.userId);
+        console.log(`Migrated password for user: ${username}`);
+      }
+
       const user = await getUser(creds.userId);
       res.json({ success: true, userId: creds.userId, username, role: user.role });
     } else {
@@ -215,6 +249,21 @@ app.get('/api/content', async (req, res) => {
     res.json(content);
   } catch (e) {
     res.status(500).json({ error: "Failed to fetch content" });
+  }
+});
+
+app.post('/api/gemini/generate', async (req, res) => {
+  const { contents, config, model } = req.body;
+  try {
+    const response = await ai.models.generateContent({
+      model: model || 'gemini-flash-latest',
+      contents,
+      config
+    });
+    res.json({ text: response.text });
+  } catch (e) {
+    console.error("Gemini Error:", e);
+    res.status(500).json({ error: "Gemini generation failed" });
   }
 });
 
@@ -243,8 +292,30 @@ app.get('/api/user/:userId', async (req, res) => {
 });
 
 app.post('/api/user/:userId', async (req, res) => {
+  const { requesterId, data } = req.body;
+  const targetUserId = req.params.userId;
+
+  if (!requesterId || !data) {
+    return res.status(400).json({ error: "Missing requesterId or data" });
+  }
+
   try {
-    await saveUser(req.params.userId, req.body);
+    const requester = await getUser(requesterId);
+    if (!requester) {
+      return res.status(403).json({ error: "Requester not found" });
+    }
+
+    // Allow if self-update OR admin
+    if (requesterId !== targetUserId && requester.role !== 'admin') {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // Prevent non-admins from escalating privileges
+    if (requester.role !== 'admin' && data.role && data.role === 'admin' && requester.role !== 'admin') {
+       return res.status(403).json({ error: "Cannot escalate privileges" });
+    }
+
+    await saveUser(targetUserId, data);
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: "Failed to save user" });

@@ -21,6 +21,19 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
     setError('');
     setLoading(true);
 
+    if (!isLogin) {
+      if (password.length < 8) {
+        setError("Password must be at least 8 characters long.");
+        setLoading(false);
+        return;
+      }
+      if (!/\d/.test(password)) {
+        setError("Password must contain at least one number.");
+        setLoading(false);
+        return;
+      }
+    }
+
     const endpoint = isLogin ? '/api/login' : '/api/signup';
     
     try {

@@ -104,7 +104,10 @@ const AppContent = () => {
         await fetch(`${API_BASE}/user/${user.id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(userData),
+          body: JSON.stringify({ 
+            requesterId: user.id, 
+            data: userData 
+          }),
         });
       } catch (err) { console.error("Save failed:", err); }
       finally { setTimeout(() => setSyncing(false), 500); }

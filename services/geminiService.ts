@@ -1,10 +1,20 @@
 
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import { MotivationMessage } from "../types";
 import { WRITING_FEEDBACK_PROMPT, AUDIO_FEEDBACK_PROMPT } from "../prompts";
 import { INTERVIEW_QUESTIONS, RANDOM_TOPICS } from "../constants";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Helper for backend calls
+const generateContent = async (params: any) => {
+  const response = await fetch('/api/gemini/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!response.ok) throw new Error("Gemini API call failed");
+  const data = await response.json();
+  return { text: data.text };
+};
 
 export const getRandomTopic = async (type: 'random' | 'interview', useAI: boolean = false): Promise<string> => {
   if (!useAI) {
@@ -18,7 +28,7 @@ export const getRandomTopic = async (type: 'random' | 'interview', useAI: boolea
       ? "Give me one common, challenging job interview question for an English learner. Just the question, nothing else."
       : "Give me one creative, interesting writing topic for an English learner (B2 level). Just the topic, nothing else.";
 
-    const response = await ai.models.generateContent({
+    const response = await generateContent({
       model: 'gemini-flash-latest',
       contents: prompt,
     });
@@ -38,7 +48,7 @@ export const getImageUrl = async (useAI: boolean): Promise<string> => {
 
   try {
     const prompt = "Generate a short, creative, descriptive prompt for an AI image generator. Describe a scene, object, or concept visually. Max 15 words.";
-    const response = await ai.models.generateContent({
+    const response = await generateContent({
       model: 'gemini-flash-latest',
       contents: prompt,
     });
@@ -59,7 +69,7 @@ const extractLevel = (text: string): string | undefined => {
 export const getWritingFeedback = async (title: string, content: string): Promise<{ feedback: string; level?: string } | null> => {
   try {
     const prompt = `${WRITING_FEEDBACK_PROMPT}\n\nTitle: ${title}\nParagraph: ${content}`;
-    const response = await ai.models.generateContent({
+    const response = await generateContent({
       model: 'gemini-flash-latest',
       contents: prompt,
     });
@@ -77,7 +87,7 @@ export const getAudioFeedback = async (base64Audio: string): Promise<{ feedback:
     // Extract base64 data (remove "data:audio/webm;base64," prefix if present)
     const base64Data = base64Audio.split(',')[1] || base64Audio;
     
-    const response = await ai.models.generateContent({
+    const response = await generateContent({
       model: 'gemini-flash-latest',
       contents: [
         { text: AUDIO_FEEDBACK_PROMPT },
@@ -105,7 +115,7 @@ export const getMotivation = async (
     Provide a short, punchy, high-energy motivational message (max 15 words) and a relevant emoji.
     Return only JSON.`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContent({
       model: 'gemini-flash-latest',
       contents: prompt,
       config: {
