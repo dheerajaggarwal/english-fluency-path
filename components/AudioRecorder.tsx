@@ -322,17 +322,19 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
                 )}
                 
                 <div className="absolute top-2 right-2 flex gap-2">
-                  <button 
-                    onClick={() => refreshPrompt(true)}
-                    className="p-0.5 rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 shadow-sm hover:scale-110 transition-transform"
-                    title={mode === 'image' ? "Generate AI Image" : "Generate AI Question"}
-                  >
-                    <div className="p-1.5 bg-white rounded-full">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                    </div>
-                  </button>
+                  {mode !== 'image' && (
+                    <button 
+                      onClick={() => refreshPrompt(true)}
+                      className="p-0.5 rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 shadow-sm hover:scale-110 transition-transform"
+                      title="Generate AI Question"
+                    >
+                      <div className="p-1.5 bg-white rounded-full">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                      </div>
+                    </button>
+                  )}
 
                   <button 
                     onClick={() => refreshPrompt(false)}
