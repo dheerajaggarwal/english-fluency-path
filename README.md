@@ -8,6 +8,10 @@ A modern, full-stack React application designed to help English learners track t
 
 View your app in AI Studio: https://ai.studio/apps/drive/1OogatYrdmrDVzKKBTR3RB9sewzjIjA-L
 
+## 📚 Documentation
+
+For a comprehensive guide on features, architecture, and administration, please visit our **[Full Documentation](./docs/README.md)**.
+
 ## Run Locally
 
 **Prerequisites:**  Node.js
