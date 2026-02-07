@@ -401,24 +401,15 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
           <p className="text-slate-400 text-sm italic">No recordings yet.</p>
         )}
         {currentEntries.map((entry) => (
-          <div key={entry.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="font-bold text-slate-800 mb-1">{entry.title || "Untitled Recording"}</h4>
-                <p className="text-xs font-bold text-slate-400 mb-2">{formatDate(entry.timestamp)}</p>
-                
-                {entry.imageUrl && (
-                  <div className="mb-3 w-24 aspect-video rounded-lg overflow-hidden border border-slate-200 shadow-sm">
-                    <img src={entry.imageUrl} alt="Reference" className="w-full h-full object-cover" />
-                  </div>
-                )}
-                
-                <audio controls src={entry.url} className="h-8 w-64" />
-              </div>
-              <div className="flex flex-col gap-2">
-                 <button 
+          <div key={entry.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+            <div className="flex justify-between items-start mb-2">
+              <h4 className="font-bold text-slate-800">{entry.title || "Untitled Recording"}</h4>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-400 font-medium">{formatDate(entry.timestamp)}</span>
+                <button 
                   onClick={() => handleRewrite(entry)}
-                  className="text-xs px-3 py-1 rounded-lg font-bold bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors w-full"
+                  className="text-xs px-3 py-1 rounded-lg font-bold bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
+                  title="Record again on this topic"
                 >
                   ↻ Record Again
                 </button>
@@ -429,7 +420,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
                     setLoadingFeedbackId(null);
                   }}
                   disabled={loadingFeedbackId === entry.id || !!entry.feedback}
-                  className={`text-xs px-3 py-1 rounded-lg font-bold transition-all w-full ${
+                  className={`text-xs px-3 py-1 rounded-lg font-bold transition-all ${
                     entry.feedback 
                       ? 'bg-green-100 text-green-700 cursor-default'
                       : loadingFeedbackId === entry.id
@@ -441,7 +432,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
                 </button>
                 <button 
                   onClick={() => onDelete(entry.id)}
-                  className="text-slate-300 hover:text-red-500 p-2 transition-colors self-end"
+                  className="text-slate-300 hover:text-red-500 transition-colors"
                   title="Delete"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -450,6 +441,15 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ category, entries,
                 </button>
               </div>
             </div>
+            
+            {entry.imageUrl && (
+              <div className="mb-3 w-32 aspect-video rounded-lg overflow-hidden border border-slate-200 shadow-sm">
+                <img src={entry.imageUrl} alt="Reference" className="w-full h-full object-cover" />
+              </div>
+            )}
+            
+            <audio controls src={entry.url} className="h-8 w-64 mb-2" />
+
             {entry.feedback && (
               <div className="bg-indigo-50 rounded-lg border border-indigo-100 overflow-hidden">
                 <button 
