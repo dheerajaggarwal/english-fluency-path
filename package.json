@@ -1,7 +1,7 @@
 {
-  "name": "english-fluency-tracker",
+  "name": "english-fluency-path",
   "version": "1.0.0",
-  "description": "YouTube category organizer with local backend persistence",
+  "description": "FluencyPath is a guided language mastery platform that combines curated listening paths with personalized AI feedback for speaking and writing.",
   "main": "server.js",
   "scripts": {
     "build": "vite build",
