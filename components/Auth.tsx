@@ -16,6 +16,31 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
     usernameInputRef.current?.focus();
   }, [isLogin]);
 
+  const handleDemoLogin = async () => {
+    setError('');
+    setLoading(true);
+    
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'demo', password: 'demo' }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Demo login failed');
+      }
+
+      onLogin(data.userId, data.username, data.role);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -114,6 +139,19 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
           >
             {loading ? 'Processing...' : (isLogin ? 'Sign In' : 'Create Account')}
           </button>
+
+          {isLogin && (
+            <button 
+              type="button"
+              onClick={handleDemoLogin}
+              className="w-full bg-white text-slate-600 border-2 border-slate-100 py-4 rounded-xl font-bold text-sm hover:bg-slate-50 hover:border-slate-200 active:scale-95 transition-all mt-3 flex items-center justify-center gap-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clipRule="evenodd" />
+              </svg>
+              View Demo Account
+            </button>
+          )}
         </form>
 
         <div className="mt-8 text-center">

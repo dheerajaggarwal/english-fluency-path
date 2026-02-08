@@ -15,6 +15,9 @@ At the top of your dashboard, you will see a colored badge displaying a number (
 
 ## The Interactive Chart
 Click on the **Chart Icon** inside the proficiency badge to open your detailed progress graph.
+
+![Proficiency Chart](../screenshots/proficiency_chart.png)
+
 *   **Visualizing Growth:** This area chart plots your individual scores over time.
 *   **Tooltips:** Hover over any dot on the graph to see exactly which exercise you did (Speaking vs. Writing) and what score you achieved on that specific day.
 

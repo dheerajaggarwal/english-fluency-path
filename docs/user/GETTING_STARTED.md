@@ -10,6 +10,9 @@ Welcome to FluencyPath! This guide will help you set up your account and start y
 
 ## 2. The Dashboard
 Once logged in, you will see your main dashboard, which is your command center for learning.
+
+![FluencyPath Dashboard](../screenshots/dashboard.png)
+
 *   **Daily Goals:** At the top, you'll see your current streak and today's progress.
 *   **Learning Paths:** Below, you will find cards for different activities:
     *   **Listening:** Video lessons.

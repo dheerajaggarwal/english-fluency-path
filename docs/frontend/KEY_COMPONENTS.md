@@ -4,12 +4,18 @@ The FluencyPath interface is built from several specialized React components, ea
 
 ## 1. Speaking Lab (`AudioRecorder.tsx`)
 This component handles the entire speaking practice workflow:
+
+![Speaking Lab](../screenshots/speaking_lab.png)
+
 *   **Mode Selection:** Allows users to switch between "Custom Topic", "Describe Image", "Random Topic", and "Interview Question" modes.
 *   **Media Capture:** Integrates with the browser's MediaRecorder API to capture voice input directly.
 *   **State Management:** Preserves the current prompt and recording status even if the user navigates to a different tab within the component.
 
 ## 2. Writing Studio (`WritingForm.tsx`)
 A focused environment for text-based practice:
+
+![Writing Studio](../screenshots/writing_studio.png)
+
 *   **Prompt Generation:** Fetches creative writing prompts or AI-generated image descriptions.
 *   **Feedback Display:** Renders the AI's analysis in a structured, easy-to-read format with expandable sections for deep-dive corrections.
 *   **Journal History:** Maintains a paginated list of all past entries, allowing users to revisit and rewrite previous topics.
