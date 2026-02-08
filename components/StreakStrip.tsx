@@ -35,7 +35,7 @@ export const StreakStrip: React.FC<StreakStripProps> = ({ completedDates }) => {
         // Calculate scroll position manually to avoid shaking the whole page
         const container = scrollRef.current;
         const scrollLeft = todayEl.offsetLeft - (container.clientWidth / 2) + (todayEl.clientWidth / 2);
-        container.scrollTo({ left: scrollLeft, behavior: 'smooth' });
+        container.scrollTo({ left: scrollLeft, behavior: 'auto' });
       }
     }
   }, []);
